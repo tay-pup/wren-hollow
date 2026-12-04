@@ -44,25 +44,24 @@ updating it and pushing.** Local sessions: `git pull` first.
    a textured material path that still uses our lighting and shadows, then
    bring in CC0 models (Poly Haven, Kenney, Quaternius) for houses, interiors
    and props. Log every one in REFERENCES.md §4 first.
-3. **Sounds.** The manifest lists sounds whose files don't exist yet (404s in
-   the console are expected), including the new `door.ext_wood.knock`,
-   `lock.chain_slide`, `creature.knock_pole`. **Ask the owner before
-   downloading anything**: each download needs their OK (file name, source,
-   size), or they download the Sonniss GDC bundle to a local folder and we pick
-   from it. Log every sound in the SOUND.md ledger. Never synthesize.
-   **The owner chose one-at-a-time approval (on their phone).** Done so far:
-   Kenney Impact Sounds (approved 2026-12-04): 24 files for footsteps (grass,
-   concrete, wood, snow), door and pole knocks, tree knock, trash can lid and
-   landing, all in `assets/audio/LICENSES.csv`. Picked by name, not by ear:
-   the owner should listen and swap any that sound wrong. Kenney RPG Audio
-   also done (13 files: jump, equip, flashlight clicks, chain, creature creaks,
-   dirt and gravel steps), and Interface Sounds (menu select, objective,
-   achievement): 40 files in all, then from Pixabay the transformer hum
-   (60 Hz, seamless 58 s loop) and the night-town ambience bed (35 s loop). Kenney UI Audio is skipped (nothing left for
-   it to cover). **Still silent:** ambience beds, transformer hum, lamp buzz and
-   pops, power down/up, radio squelch, breathing, heartbeat, the creature's
-   steps/breath/vanish, branch snaps, dogs, stingers. These need Freesound
-   (needs an account: the owner signs in, never Claude) or Pixabay.
+3. **Sounds: 65 files in, every one in `assets/audio/LICENSES.csv`** (2026-12-04).
+   Kenney Impact, RPG Audio and Interface Sounds (CC0), then Pixabay (Pixabay
+   Content License): transformer hum, night-town, wind, rain and woods beds
+   (seamless loops, -20 LUFS), dogs, lamp buzz and pops, power down/up, radio
+   squelch, trash bag, tired breathing, heartbeat loop, branch snaps, and the
+   creature's ice-creak "steps" and vanish. Downloads need the owner's OK per
+   named file (they approve batches as a list with names, sources and sizes,
+   from their phone). Picked by measurements, not by ear: **the owner should
+   listen and flag any that sound wrong.** Never synthesize; one-shots are cut
+   with 10 ms fades and peak-normalized, variations come from small pitch
+   shifts of a recording.
+   **Still silent (on purpose):** `stinger.sighting`, `player.caught`,
+   `music.*` (soundtrack: team-made), `obj.breaker_reset` (unused since the
+   opening rewrite), `tool.flashlight_die` (no good match yet), and
+   `stalker.breath` / `creature.step`: CAST.md §5 says the creature has no
+   breath and no footsteps, yet `sound_events.js` (line ~65) and
+   `story/Wilderness.js` (line ~203) still play them. Ask the owner, then
+   remove those calls or change the rule.
 4. V3 → V9 after that, one at a time, every tier checked. **Ask D1 before V8.**
 5. **Still waiting on the owner:** D1 (how humans are made), D2 (voice scope),
    D3 (release model). ROADMAP §2.
