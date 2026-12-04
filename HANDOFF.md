@@ -67,6 +67,12 @@ updating it and pushing.** Local sessions: `git pull` first.
    D3 (release model). ROADMAP §2.
 
 ## Things to know
+- **New owner rule: no pop-in (CLAUDE.md).** The creature currently appears and
+  hides by toggling `visible` instantly (`entities/LeaningMan.js` `appearAt`,
+  `hide`; called from `prologue.js` door step, `Wilderness.js`, and the
+  creature's own peek/approach logic). Audit these: spawn only outside the view
+  (frustum plus line of sight), and when it must vanish in view, cover it (the
+  porch-light flash in S11, darkness, an occluder). Sound loops must fade too.
 - **The owner sent real photos and a clip** (wet road, fog, headlight
   reflections): notes in `docs/art/REFERENCES.md` §1b, for V2 and V6.
 - Rules in `CLAUDE.md` always apply.

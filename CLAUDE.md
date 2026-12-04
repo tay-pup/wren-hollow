@@ -31,6 +31,11 @@ First-person episodic story horror game for the browser. three.js r170 (vendored
   Check the Chromebook tier after renderer changes.
 - **Originality:** Fears to Fathom is a reference for the genre, never a template
   (`docs/research/FEARS_TO_FATHOM.md` §3). Don't recreate any existing game.
+- **No pop-in, ever (owner, 2026-12-04).** Anything that appears, disappears or is set up
+  (the creature, props, people, cars, LOD swaps) happens **off camera**, never in front of the
+  player. If a change must happen in view, cover it in-world (darkness, a light flash, an
+  occluder, a fade). The same goes for sound: loops and beds fade, nothing cuts in or out, and
+  anything that appears or happens makes a real sound.
 - Follow the roadmap order; nothing new goes into the game until the step before it is done.
 - Engine working rules (ENGINE.md §5): no per-frame allocations, seeded randomness, shaders in
   `render/shaders/*.js`, and new gameplay as a new file plus a line in `content/manifest.js`.
