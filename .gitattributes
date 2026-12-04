@@ -1,0 +1,8 @@
+# Same line endings everywhere (this Windows laptop, home PC, Linux cloud sessions).
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.ogg binary
+*.wav binary
+*.m4a binary
+*.glb binary

@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+import { Terrain } from './Terrain.js';
+import { Colliders } from './Colliders.js';
+import { Zones } from './Zones.js';
+import { Weather } from './Weather.js';
+import { GeometryBuilder } from '../render/GeometryBuilder.js';
+import { createWorldMaterial, createLineMaterial } from '../render/WorldMaterial.js';
+import { LampFX } from '../render/LampFX.js';
+import { FarLights } from '../render/FarLights.js';
+import { Vegetation } from './Vegetation.js';
+import { buildAlder } from './regions/alder.js';
+import { buildForest } from './regions/forest.js';
+
+const CELL = 96;        // merged static geometry
+const _near = new THREE.Vector3();
+
+// The world: terrain, static geometry merged per 96 m cell, instanced
+// vegetation, colliders, walkable platforms, zones, weather and lamp FX.
+// Regions are separate files in world/regions/ that write into it.
+export class World {
+  constructor(game) {
+    this.game = game;
+    this.scene = game.scene;
+    this.lights = game.lights;
+    this.terrain = new Terrain();
+    this.colliders = new Colliders();
+    this.zones = new Zones(game);
+    this.cells = new Map();
+    this.cullables = [];
+    this.platforms = [];
+    this.landmarks = {};
+    this.houses = [];
+    this.spawnPoint = new THREE.Vector3(0, 0, 0);
+    this.spawnYaw = 0;
+    this.defaultAtmosphere = 'default';
+    this.viewDist = game.settings.get('viewDistance');
+    this.forestDist = { value: game.settings.get('forestDistance') };
+    this.fogCull = 0.002;   // town cells whose nearest point is fogged below this transmittance aren't drawn
+    this.instances = new Map(); // variant -> [{x,y,z,ry,s,tint}]
+    this.variants = new Map();  // variant -> { geometry, lod, material, collider, maxDist }
+  }
+
+  heightAt(x, z) { return this.terrain.heightAt(x, z); }
+
+  // Walkable height: terrain, or a raised platform (porch, step) if close enough to step onto.
+  groundAt(x, z, feetY = Infinity) {
+    let h = this.terrain.heightAt(x, z);
+    for (const p of this.platforms) {
+      if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+      if (p.top > h && p.top <= feetY + 0.45) h = p.top;
+    }
+    return h;
+  }
+
+  // Distance along a ray to the first terrain or collider hit (Infinity if none).
+  // Terrain is marched in 0.6 m steps then refined; cheap enough for a few rays a frame.
+  raycast(o, d, maxT = 40) {
+    let hit = this.colliders.raycast(o.x, o.y, o.z, d.x, d.y, d.z, maxT);
+    const limit = Math.min(maxT, hit);
+    let prevT = 0, prevAbove = o.y - this.terrain.heightAt(o.x, o.z);
+    if (prevAbove < 0) return 0;
+    for (let t = 0.6; t <= limit; t += t < 8 ? 0.6 : 1.5) {
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+      const above = y - this.terrain.heightAt(x, z);
+      if (above <= 0) {
+        let a = prevT, b = t;
+        for (let i = 0; i < 5; i++) {
+          const m = (a + b) / 2;
+          if (o.y + d.y * m - this.terrain.heightAt(o.x + d.x * m, o.z + d.z * m) > 0) a = m; else b = m;
+        }
+        return Math.min(hit, b);
+      }
+      prevT = t;
+      prevAbove = above;
+    }
+    return hit;
+  }
+
+  addPlatform(cx, cz, sx, sz, top) {
+    this.platforms.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, top });
+  }
+
+  cell(x, z) {
+    const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL);
+    const key = `${ix},${iz}`;
+    let c = this.cells.get(key);
+    if (!c) this.cells.set(key, (c = new GeometryBuilder()));
+    return c;
+  }
+
+  addCullable(object, maxDist = this.viewDist) {
+    const sphere = object.geometry?.boundingSphere?.clone() ?? new THREE.Sphere(object.position.clone(), 10);
+    sphere.applyMatrix4(object.matrixWorld);
+    this.cullables.push({ object, sphere, maxDist });
+  }
+
+  // Vegetation and repeated props: register a variant once, place many.
+  // `lod` is an optional low-poly geometry used beyond ~65 m; `maxDist` culls small props early.
+  defineVariant(id, geometry, { material = this.mat, collider = 0, colliderHeight = 8, lod = null, maxDist } = {}) {
+    this.variants.set(id, { geometry, lod, material, collider, colliderHeight, maxDist });
+  }
+
+  place(id, x, y, z, ry = 0, s = 1, tint = 1) {
+    const v = this.variants.get(id);
+    if (v.collider > 0) this.colliders.addCircle(x, z, v.collider * s, y - 1, y + v.colliderHeight * s, id);
+    let list = this.instances.get(id);
+    if (!list) this.instances.set(id, (list = []));
+    list.push({ x, y, z, ry, s, tint });
+  }
+
+  build() {
+    const r = this.game.renderer;
+    this.mat = createWorldMaterial(this.lights);
+    this.treeMat = createWorldMaterial(this.lights, { wind: 1 });
+    this.doubleMat = createWorldMaterial(this.lights, { side: THREE.DoubleSide });
+    this.terrainMat = createWorldMaterial(this.lights, { terrain: true, forestDist: this.forestDist });
+    this.lineMat = createLineMaterial();
+
+    const t = [performance.now()];
+    const lap = () => { t.push(performance.now()); return (t[t.length - 1] - t[t.length - 2]).toFixed(0); };
+    const s = this.game.settings;
+    this.terrain.detail = s.get('terrainDetail');
+    this.terrain.viewDist = s.get('viewDistance');
+    this.terrain.build(this.scene, this.terrainMat);
+    const tTerrain = lap();
+    const ctx = { lights: this.lights, colliders: this.colliders, world: this, group: null };
+    buildAlder(this, ctx);
+    const tTown = lap();
+    buildForest(this, ctx);
+    const tForest = lap();
+
+    // Static cells -> one mesh each.
+    for (const [, b] of this.cells) {
+      if (b.vertexCount === 0) continue;
+      const mesh = new THREE.Mesh(b.build(), this.mat);
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrixWorld();
+      this.scene.add(mesh);
+      this.addCullable(mesh);
+    }
+    this.cells.clear();
+
+    // Instanced variants -> distance-bucketed near/far meshes (see Vegetation.js).
+    this.vegetation = new Vegetation(this.scene, { farDist: s.get('forestDistance') });
+    // Don't draw what the fog hides completely (trees and terrain tiles).
+    const cam = this.game.camera.position, atm = this.game.renderer.atmosphere;
+    const fogVisible = (x, y, z) => atm.transmittance(cam, _near.set(x, y, z)) > this.fogCull;
+    this.vegetation.visibleAt = fogVisible;
+    this.terrain.visibleAt = fogVisible;
+    for (const [id, list] of this.instances) this.vegetation.add(id, this.variants.get(id), list);
+    this.instances.clear();
+
+    this.lampFX = new LampFX(r);
+    this.lampFX.build();
+    this.farLights = new FarLights(r);
+    this.farLights.build();
+    this.lights.buildGlows();
+    this.weather = new Weather(this.game);
+    // Fine terrain around the start, so the first frame has no coarse tiles.
+    this.terrain.settle(this.spawnPoint);
+    const tTiles = lap();
+    s.onChange((key, value) => {
+      if (key === 'viewDistance') { this.viewDist = value; this.terrain.viewDist = value; this.terrain.lastCam.set(Infinity, 0, 0); }
+      if (key === 'terrainDetail') { this.terrain.detail = value; this.terrain.lastCam.set(Infinity, 0, 0); }
+      if (key === 'forestDistance') { this.forestDist.value = value; this.vegetation.setFarDist(value); }
+    });
+    const tRest = lap();
+    this.buildTimes = { terrain: +tTerrain, town: +tTown, forest: +tForest, meshes: +tRest, tiles: +tTiles, total: Math.round(t[t.length - 1] - t[0]) };
+    console.info('[world] built', this.buildTimes);
+  }
+
+  update(dt, game) {
+    const cam = game.camera.position;
+    const atm = game.renderer.atmosphere;
+    for (const c of this.cullables) {
+      const dist = c.sphere.center.distanceTo(cam);
+      const d = dist - c.sphere.radius;
+      let vis = d < Math.min(c.maxDist, this.viewDist);
+      // Fog culling: skip town cells the fog hides completely from here.
+      if (vis && d > 60) {
+        _near.copy(c.sphere.center).lerp(cam, c.sphere.radius / dist);
+        vis = atm.transmittance(cam, _near) > this.fogCull;
+      }
+      c.object.visible = vis;
+    }
+    this.terrain.update(cam, game.settings.tier === 'chromebook' ? 1.2 : 2);
+    this.vegetation.update(game.camera);
+    this.farLights.update();
+    if (game.state === 'playing' || game.state === 'cutscene') this.zones.update(game.player.position);
+    this.lampFX.update();
+    this.weather.update(dt);
+  }
+}

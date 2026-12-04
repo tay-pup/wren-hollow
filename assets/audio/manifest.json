@@ -1,0 +1,52 @@
+{
+  "sounds": {
+    "footstep.grass":    { "files": ["sfx/footsteps/grass_01.ogg", "sfx/footsteps/grass_02.ogg", "sfx/footsteps/grass_03.ogg", "sfx/footsteps/grass_04.ogg"], "bus": "sfx", "volume": 0.45, "pitch": [0.92, 1.08] },
+    "footstep.concrete": { "files": ["sfx/footsteps/concrete_01.ogg", "sfx/footsteps/concrete_02.ogg", "sfx/footsteps/concrete_03.ogg", "sfx/footsteps/concrete_04.ogg"], "bus": "sfx", "volume": 0.45, "pitch": [0.92, 1.08] },
+    "footstep.wood":     { "files": ["sfx/footsteps/wood_01.ogg", "sfx/footsteps/wood_02.ogg", "sfx/footsteps/wood_03.ogg"], "bus": "sfx", "volume": 0.5, "pitch": [0.92, 1.06] },
+    "footstep.dirt":     { "files": ["sfx/footsteps/dirt_01.ogg", "sfx/footsteps/dirt_02.ogg", "sfx/footsteps/dirt_03.ogg"], "bus": "sfx", "volume": 0.45, "pitch": [0.92, 1.08] },
+    "footstep.snow":     { "files": ["sfx/footsteps/snow_01.ogg", "sfx/footsteps/snow_02.ogg", "sfx/footsteps/snow_03.ogg"], "bus": "sfx", "volume": 0.5, "pitch": [0.92, 1.08] },
+    "footstep.rock":     { "files": ["sfx/footsteps/gravel_01.ogg", "sfx/footsteps/gravel_02.ogg", "sfx/footsteps/gravel_03.ogg"], "bus": "sfx", "volume": 0.45, "pitch": [0.92, 1.08] },
+    "player.jump":       { "files": ["sfx/player/jump_cloth.ogg"], "volume": 0.4 },
+    "player.land":       { "files": ["sfx/player/land_heavy.ogg"], "volume": 0.6 },
+    "player.breath_tired": { "files": ["sfx/player/breath_tired_01.ogg", "sfx/player/breath_tired_02.ogg"], "volume": 0.5, "minGap": 3 },
+    "player.heartbeat":  { "files": ["sfx/player/heartbeat_loop.ogg"], "loop": true, "volume": 0.8 },
+    "player.caught":     { "files": ["sfx/stingers/caught.ogg"], "bus": "music", "volume": 1.0 },
+
+    "tool.flashlight_on":  { "files": ["sfx/tools/flashlight_click_on.ogg"], "bus": "ui", "volume": 0.6 },
+    "tool.flashlight_off": { "files": ["sfx/tools/flashlight_click_off.ogg"], "bus": "ui", "volume": 0.6 },
+    "tool.equip":          { "files": ["sfx/tools/equip_cloth.ogg"], "bus": "ui", "volume": 0.4 },
+
+    "obj.trash_bag_pickup": { "files": ["sfx/objects/trash_bag_pickup.ogg"], "volume": 0.7 },
+    "obj.trash_can_lid":    { "files": ["sfx/objects/trash_can_lid.ogg"], "volume": 0.8, "refDistance": 4 },
+    "obj.breaker_reset":    { "files": ["sfx/objects/breaker_reset.ogg"], "volume": 1.0, "refDistance": 6 },
+    "obj.transformer_hum":  { "files": ["sfx/objects/transformer_hum_loop.ogg"], "loop": true, "volume": 0.6, "refDistance": 3 },
+    "obj.lamp_buzz":        { "files": ["sfx/objects/sodium_lamp_buzz_loop.ogg"], "loop": true, "volume": 0.3, "refDistance": 2 },
+    "obj.lamp_die":         { "files": ["sfx/objects/lamp_pop_01.ogg", "sfx/objects/lamp_pop_02.ogg"], "volume": 0.8, "refDistance": 8 },
+    "obj.power_down":       { "files": ["sfx/objects/power_down_far.ogg"], "volume": 1.0 },
+    "obj.power_up":         { "files": ["sfx/objects/power_up_far.ogg"], "volume": 1.0 },
+    "obj.radio_squelch":    { "files": ["sfx/objects/radio_squelch_01.ogg", "sfx/objects/radio_squelch_02.ogg"], "bus": "voice", "volume": 0.7 },
+
+    "creature.branch_snap": { "files": ["sfx/creatures/woods/branch_snap_01.ogg", "sfx/creatures/woods/branch_snap_02.ogg", "sfx/creatures/woods/branch_snap_03.ogg"], "volume": 0.9, "refDistance": 8, "pitch": [0.85, 1.05] },
+    "creature.knock":       { "files": ["sfx/creatures/woods/tree_knock_01.ogg", "sfx/creatures/woods/tree_knock_02.ogg"], "volume": 0.8, "refDistance": 14 },
+    "creature.step":        { "files": ["sfx/creatures/woods/step_leaves_01.ogg", "sfx/creatures/woods/step_leaves_02.ogg", "sfx/creatures/woods/step_leaves_03.ogg"], "volume": 0.7, "refDistance": 5, "pitch": [0.8, 0.95], "minGap": 0.2 },
+    "tool.flashlight_die":  { "files": ["sfx/tools/flashlight_filament_die.ogg"], "volume": 0.7 },
+
+    "stalker.appear":  { "files": ["sfx/creatures/leaning/appear_creak_01.ogg", "sfx/creatures/leaning/appear_creak_02.ogg"], "volume": 0.9, "refDistance": 6 },
+    "stalker.step":    { "files": ["sfx/creatures/leaning/step_01.ogg", "sfx/creatures/leaning/step_02.ogg", "sfx/creatures/leaning/step_03.ogg"], "volume": 0.9, "refDistance": 5, "pitch": [0.85, 1.0] },
+    "stalker.breath":  { "files": ["sfx/creatures/leaning/breath_01.ogg"], "volume": 0.8, "refDistance": 3, "minGap": 4 },
+    "stalker.vanish":  { "files": ["sfx/creatures/leaning/vanish_01.ogg"], "volume": 0.6, "refDistance": 6 },
+    "stinger.sighting": { "files": ["sfx/stingers/sighting_01.ogg", "sfx/stingers/sighting_02.ogg"], "bus": "music", "volume": 0.9, "minGap": 8 },
+
+    "amb.night_town":  { "files": ["ambience/night_town_loop.ogg"], "bus": "ambience", "loop": true, "volume": 0.7 },
+    "amb.wind_light":  { "files": ["ambience/wind_light_loop.ogg"], "bus": "ambience", "loop": true, "volume": 0.5 },
+    "amb.rain":        { "files": ["ambience/rain_loop.ogg"], "bus": "ambience", "loop": true, "volume": 0.7 },
+    "amb.woods_night": { "files": ["ambience/woods_night_loop.ogg"], "bus": "ambience", "loop": true, "volume": 0.7 },
+    "amb.dog_far":     { "files": ["ambience/oneshots/dog_bark_far_01.ogg", "ambience/oneshots/dog_bark_far_02.ogg"], "bus": "ambience", "volume": 0.5, "refDistance": 20 },
+
+    "music.title":     { "files": ["music/title_theme.ogg"], "bus": "music", "loop": true, "volume": 0.8 },
+    "music.chase":     { "files": ["music/chase_loop.ogg"], "bus": "music", "loop": true, "volume": 0.8 },
+    "ui.select":       { "files": ["sfx/ui/select.ogg"], "bus": "ui", "volume": 0.5 },
+    "ui.objective":    { "files": ["sfx/ui/objective_chime.ogg"], "bus": "ui", "volume": 0.5 },
+    "ui.achievement":  { "files": ["sfx/ui/achievement.ogg"], "bus": "ui", "volume": 0.5 }
+  }
+}

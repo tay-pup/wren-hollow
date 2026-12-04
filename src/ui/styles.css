@@ -1,0 +1,129 @@
+:root {
+  --ink: #ece8df;
+  --ink-dim: rgba(236, 232, 223, 0.62);
+  --ink-faint: rgba(236, 232, 223, 0.3);
+  --amber: #ffb46e;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.55);
+  --ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --title: 'IM Fell English SC', 'Times New Roman', serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { color: var(--ink); font-family: var(--ui); -webkit-font-smoothing: antialiased; user-select: none; }
+#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: default; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui .interactive, #ui button, #ui input, #ui select { pointer-events: auto; }
+
+.boot-loading, .fatal {
+  position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+  font-family: var(--title); font-size: clamp(18px, 2.4vw, 28px); letter-spacing: 0.06em; color: var(--ink-dim);
+}
+.fatal h1 { font-family: var(--title); font-weight: 400; margin: 0 0 12px; color: var(--ink); }
+.fatal p { font-family: var(--ui); font-size: 15px; max-width: 520px; padding: 0 16px; }
+
+/* ---- HUD ---------------------------------------------------------------- */
+.hud { position: absolute; inset: 0; transition: opacity 0.6s; }
+.hud.hidden { opacity: 0; }
+.objective {
+  position: absolute; top: 4.2vh; right: 3.4vw; font-weight: 300; font-size: clamp(18px, 1.9vw, 30px);
+  letter-spacing: 0.03em; text-shadow: var(--shadow); transition: opacity 0.8s, transform 0.8s; text-align: right;
+}
+.objective.swap { opacity: 0; transform: translateY(-6px); }
+.prompt {
+  position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 14px; color: var(--ink-dim);
+  text-shadow: var(--shadow); letter-spacing: 0.04em; opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+}
+.prompt.on { opacity: 1; }
+.prompt kbd {
+  font-family: var(--ui); font-size: 12px; border: 1px solid var(--ink-faint); border-radius: 3px;
+  padding: 1px 6px; margin-right: 8px; color: var(--ink);
+}
+.dot { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: rgba(255,255,255,0.35); }
+.subtitle {
+  position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); width: min(820px, 90vw); text-align: center;
+  font-size: clamp(16px, 1.45vw, 22px); line-height: 1.45; text-shadow: var(--shadow); opacity: 0; transition: opacity 0.25s;
+}
+.subtitle.on { opacity: 1; }
+.subtitle .who { display: block; font-size: 0.68em; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber); margin-bottom: 4px; }
+.toast {
+  position: absolute; left: 3vw; bottom: 5vh; padding: 10px 16px 11px; border-left: 2px solid var(--amber);
+  background: linear-gradient(90deg, rgba(0,0,0,0.55), rgba(0,0,0,0)); opacity: 0; transform: translateX(-12px);
+  transition: opacity 0.5s, transform 0.5s; max-width: 360px;
+}
+.toast.on { opacity: 1; transform: none; }
+.toast b { display: block; font-weight: 500; font-size: 15px; }
+.toast span { font-size: 13px; color: var(--ink-dim); }
+.toast small { display: block; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); margin-bottom: 3px; }
+.stamina {
+  position: absolute; left: 50%; bottom: 4vh; width: 140px; height: 2px; margin-left: -70px; background: rgba(255,255,255,0.08);
+  opacity: 0; transition: opacity 0.6s;
+}
+.stamina.on { opacity: 1; }
+.stamina i { display: block; height: 100%; background: rgba(236,232,223,0.6); transform-origin: left; }
+.chapter {
+  position: absolute; inset: 0; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity 1.6s;
+}
+.chapter.on { opacity: 1; }
+.chapter small { font-size: 12px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--ink-dim); }
+.chapter h2 { font-family: var(--title); font-weight: 400; font-size: clamp(34px, 5vw, 72px); margin: 10px 0 0; letter-spacing: 0.04em; text-shadow: var(--shadow); }
+.vhs-stamp {
+  position: absolute; left: 4vw; bottom: 7vh; font-family: 'Courier New', monospace; font-weight: 700; font-size: clamp(22px, 2.6vw, 40px);
+  line-height: 1.15; color: #f4f4f4; text-shadow: 2px 0 rgba(255,0,60,0.55), -2px 0 rgba(0,220,255,0.45), 0 0 6px rgba(255,255,255,0.4);
+  display: none; white-space: pre;
+}
+.vhs-stamp.on { display: block; }
+
+/* ---- Title, pause, settings ------------------------------------------------ */
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 7vw; transition: opacity 1s; }
+.screen.hidden { opacity: 0; pointer-events: none !important; }
+.screen.hidden * { pointer-events: none !important; }
+.screen.dim { background: radial-gradient(ellipse at 30% 50%, rgba(0,0,0,0.55), rgba(0,0,0,0.15)); }
+.title-logo { font-family: var(--title); font-weight: 400; font-size: clamp(48px, 8.5vw, 132px); line-height: 0.92; margin: 0; letter-spacing: 0.02em; text-shadow: 0 0 40px rgba(0,0,0,0.6); }
+.title-tag { font-size: 13px; letter-spacing: 0.42em; text-transform: uppercase; color: var(--ink-dim); margin: 14px 0 46px 4px; }
+.press { font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-dim); animation: pulse 2.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.menu { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.menu button {
+  background: none; border: 0; color: var(--ink-dim); font-family: var(--title); font-size: clamp(22px, 2.2vw, 32px);
+  padding: 4px 0 4px 0; cursor: pointer; letter-spacing: 0.03em; transition: color 0.2s, transform 0.2s; text-align: left;
+}
+.menu button:hover, .menu button:focus-visible, .menu button.sel { color: var(--ink); transform: translateX(8px); outline: none; }
+.menu button[disabled] { opacity: 0.3; cursor: default; }
+.footnote { position: absolute; left: 7vw; bottom: 4vh; font-size: 11px; color: var(--ink-faint); letter-spacing: 0.08em; }
+.panel {
+  width: min(560px, 100%); max-height: 78vh; overflow: auto; background: rgba(8, 8, 12, 0.72); border: 1px solid rgba(255,255,255,0.08);
+  padding: 22px 24px; backdrop-filter: blur(6px);
+}
+.panel h3 { font-family: var(--title); font-weight: 400; font-size: 28px; margin: 0 0 14px; }
+.row { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px; color: var(--ink-dim); }
+.row select, .row input[type=range] { width: 100%; accent-color: var(--amber); background: #111; color: var(--ink); border: 1px solid #333; padding: 3px; }
+.row input[type=checkbox] { justify-self: start; accent-color: var(--amber); width: 16px; height: 16px; }
+.panel .back { margin-top: 16px; }
+.ach { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.ach b { font-weight: 500; font-size: 14px; }
+.ach span { font-size: 12px; color: var(--ink-dim); }
+.ach.locked { opacity: 0.4; }
+.intro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: #000; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.intro.on { opacity: 1; }
+.intro p { font-family: var(--title); font-size: clamp(20px, 2.2vw, 32px); margin: 8px 0; opacity: 0; transition: opacity 1.4s; padding: 0 16px; }
+.intro p.on { opacity: 0.9; }
+
+/* ---- Debug ----------------------------------------------------------------- */
+.debug { position: absolute; left: 10px; top: 10px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #b8f5b0; background: rgba(0,0,0,0.6); padding: 6px 9px; white-space: pre; display: none; }
+.debug.on { display: block; }
+
+@media (max-width: 600px) {
+  .screen { padding: 0 16px; }
+  .footnote { left: 16px; }
+  .row { grid-template-columns: 1fr 140px; }
+}
+
+/* Shown when the game is running but the mouse isn't captured yet. */
+.lock-hint {
+  position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
+  font-family: var(--title); font-size: 20px; letter-spacing: 0.12em; color: var(--ink-dim);
+  opacity: 0; transition: opacity 0.6s; text-shadow: 0 1px 8px #000;
+}
+.lock-hint.on { opacity: 1; animation: hintpulse 2.4s ease-in-out infinite; }
+@keyframes hintpulse { 50% { opacity: 0.45; } }

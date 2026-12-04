@@ -1,0 +1,18 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/
+
+# Tooling
+node_modules/
+
+# Claude Code: per-machine settings stay local (launch.json is shared)
+.claude/settings.local.json
+
+# Raw voice masters are large (48 kHz / 24-bit WAV). Keep them in shared
+# storage or Git LFS, not plain git (see docs/systems/VOICE.md §3).
+assets-src/voice/**/*.wav
+assets-src/**/*.wav

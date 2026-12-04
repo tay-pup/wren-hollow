@@ -1,0 +1,341 @@
+# WREN HOLLOW — Development Roadmap
+
+> *Keep the lights on.*
+> A first-person, open-world story horror game for the browser. Fog, sodium lamps, small-town streets at night, and something tall that only moves in the dark.
+> Story: [docs/story/BIBLE.md](../story/BIBLE.md) · Sound: [docs/audio/SOUND.md](../audio/SOUND.md) · Production plan: [ROADMAP.md](../../ROADMAP.md) · **Graphics v2: §6**
+
+---
+
+## 0. Pillars
+
+| Pillar | What it means in practice |
+|---|---|
+| **Light is safety** | Every system ties back to light: lamps, porch lights, the flashlight, the truck's floodlights, the power grid. The creatures live in the dark. |
+| **Quiet, lived-in places** | Trash cans, mailboxes, power lines, lit windows. Horror comes from ordinary places going wrong. |
+| **Silhouette first** | Creatures and people read by shape against fog. Detail is spent on lighting, not textures. |
+| **No UI clutter** | One objective line top-right, subtitles, a small prompt. Everything else is diegetic (paper map, radio, truck dashboard). |
+| **Everything is code** | Geometry, rigs, animation, shaders and materials are all procedural JS. Only **sound** is real recorded audio. |
+| **Built to grow** | Add a file, register it, list it in the content manifest. No engine edits needed for new tools, entities, quests or regions. |
+
+---
+
+## 1. Performance budget (target: 240 fps = 4.16 ms/frame)
+
+Browsers cap `requestAnimationFrame` to the monitor's refresh rate, so 240 fps needs a 240 Hz display. On 60/144 Hz screens the game runs at refresh rate with lots of headroom.
+
+| Budget | Target | How |
+|---|---|---|
+| CPU (JS) per frame | < 1.2 ms | No per-frame allocations, fixed pools, spatial hashes, systems sorted once |
+| GPU per frame @1080p | < 2.8 ms | Deferred atmosphere pass (fog computed once per pixel), merged static geometry, cell-culled instancing |
+| Draw calls | < 120 | Static world merged per 96 m cell into one material, trees instanced per cell |
+| Lights | 16 analytic + unlimited fake | Nearest-16 lamps shaded and scattered per pixel; all lamps get cone + halo FX |
+| Triangles | < 1.5 M visible | Fog-distance culling of cells (fog hides everything past ~220 m) |
+| Memory | < 400 MB | Shared geometry per variant, one shader program for the whole static world |
+
+Quality presets scale: render scale (0.5–1.0), light count (8/16/24), bloom mips, weather particle count, shadow atlas (Phase 1).
+
+---
+
+## 2. Architecture
+
+```
+wren-hollow/
+  index.html              import map + canvas + UI root
+  vendor/three/           three.js r170 (vendored, no build step needed)
+  assets/audio/           your sound library + manifest.json
+  src/
+    main.js               boot: create Game, load content, show title
+    core/                 Game loop, EventBus, Registry, Input, Settings, Save, RNG/noise
+    render/               Renderer, post pipeline, world material, lights, lamp FX, GeometryBuilder, shaders/
+    world/                Terrain, World layout, Colliders, Zones, Weather, builders/ (house, lamp, trees, props)
+    characters/           HumanoidRig (procedural skeleton + skinned mesh), Animator (procedural gait/poses)
+    entities/             Entity base, EntityManager, Player, NPC, LeaningMan, Interactable
+    tools/                Tool base, ToolBelt, Flashlight (… Camcorder, Map, Radio, Flares)
+    audio/                AudioManager (WebAudio, HRTF 3D, buses, reverb, manifest loading)
+    story/                QuestSystem, Dialogue, Achievements, Director (tension pacing)
+    ui/                   HUD, TitleScreen, DebugOverlay, styles.css
+    content/              manifest.js + data: quests/, npcs/, achievements.js, atmospheres.js
+```
+
+**Extension contract** — every content file exports `register(game)`:
+
+```js
+// src/content/tools/road_flare.js
+export function register(game) {
+  game.registry.register('tool', 'road_flare', { name: 'Road Flare', create: (game) => new RoadFlare(game) });
+}
+```
+…then add one line to `src/content/manifest.js`. Registry kinds: `tool`, `entity`, `npc`, `quest`, `achievement`, `atmosphere`, `zone`.
+
+**Render pipeline**
+1. **Opaque pass** → HDR target (half-float color + float depth). One `WorldMaterial` program shades everything: vertex-color albedo, procedural surface patterns (grass, asphalt, siding, shingles, bark, snow), moon + hemisphere ambient, nearest-16 spot lamps, flashlight with cookie, emissive windows, optional PS1 vertex snapping. Skinned and instanced meshes use the same program.
+2. **Atmosphere pass** (fullscreen) → reconstructs world position from depth, applies analytic exponential height fog, analytic point-light in-scattering (closed-form `atan` integral for every nearby lamp), ray-marched flashlight beam, procedural night sky (gradient, stars, moon, drifting cloud). Copies depth for the next pass.
+3. **FX pass** → additive volumetric light cones, lamp halos, rain/snow (depth-tested against the opaque scene).
+4. **Bloom** → 13-tap downsample chain + tent upsample (5 mips).
+5. **Composite** → exposure, filmic tonemap, split-tone grade (blue/violet shadows, amber highlights), vignette, chromatic fringe, film grain, ordered dither, and style modes: `clean`, `retro` (low-res nearest + palette), `vhs` (tracking noise, chroma bleed, timestamp).
+
+---
+
+## 3. Phases
+
+Status: ✅ done in this build · 🔶 started / basic version · ⬜ planned
+
+### Phase 0 — Foundation (this build)
+- ✅ Game loop, event bus, content registry, dynamic content loader
+- ✅ Input with rebindable actions, pointer lock
+- ✅ Settings (persisted), save system (localStorage, versioned)
+- ✅ Custom renderer: deferred atmosphere, analytic in-scatter, sky, bloom, grade, grain, dither, 3 style modes
+- ✅ World material with procedural surfaces and 16 clustered lamps + flashlight
+- ✅ Volumetric lamp cones and halos (all lamps, one draw call each)
+- ✅ Terrain (heightfield, roads carved in, mountains), chunked and culled
+- ✅ Alder Street neighborhood: houses, porches, lit windows, streetlamps, power poles + wires, trash cans, mailboxes, fences, parked cars, bare trees, pine forest
+- ✅ Weather: rain and snow, catching lamp light
+- ✅ First-person controller: walk/sprint/crouch/jump, stamina, head bob, collision, footstep events
+- ✅ Procedural rigged humanoids (19-bone skeleton, smooth-skinned joints, hats/coats), procedural walk/idle/lean
+- ✅ The Leaning Man: stalk / peek / freeze-in-light / chase / catch
+- ✅ NPC with dialogue, interact prompts
+- ✅ Quest system + Prologue chapter; achievements; Director tension meter
+- ✅ Audio manager reading your sound files (silent placeholders until you add them)
+- ✅ Title screen with attract-mode camera, intro card, pause + settings, debug overlay (F3)
+- ✅ Distance-bucketed vegetation instancing with low-poly LODs (2 draws per tree type, map-wide)
+
+**Measured on the foundation build** (title view down Alder Street, 1024×768):
+79 draw calls · ~630k triangles · world build ~3 s (terrain 1.7 s) · ~580 fps uncapped in the
+desktop app's browser pane. The whole prologue plays through start to finish with no console
+errors, including resuming from a mid-quest save.
+
+Known gaps carried into the next phases:
+- 🔶 Terrain generation is the slowest boot step (1.7 s) → move to a Web Worker (Phase 2)
+- 🔶 Characters read well as silhouettes but faces and clothing are basic (Phase 3)
+- 🔶 The game is silent until real recordings are dropped into `assets/audio/` (Phase 7)
+
+### Phase 1 — Renderer II
+- ⬜ Shadow atlas: 4 shadowed lamps + flashlight shadow (packed 2048² atlas, PCF)
+- ⬜ Interior-mapped windows (fake rooms behind glass, per-house seed)
+- ⬜ Wet-surface shader + puddle reflections (screen-space, half res)
+- ⬜ Snow accumulation (world-normal mask) and footprints (render-to-texture trail map)
+- ⬜ Local fog volumes (ground mist in hollows, steam from manholes, chimney smoke particles)
+- ⬜ Temporal AA (optional) / FXAA in composite
+- ⬜ GPU-driven tree impostors for far forest; distant mountain silhouette layers
+- ⬜ Cutout style mode (two-tone flat shading + edge ink, for dream/flashback sequences)
+- ⬜ Optional WebGPU backend behind the same Renderer interface
+
+### Phase 2 — Open world
+- ⬜ World streaming: 96 m cells generated in a Web Worker, built on demand
+- ⬜ Road network from splines (curved roads, intersections, bridges)
+- ⬜ Regions: Alder Street · Millrace (mill district + overpass) · Pine Ridge woods · Kettle Lake + dam · Upper Hollow (snow) · Hollow Electric substation
+- ⬜ Water shader (lake, river, dam spillway)
+- ⬜ Enterable interiors (home, diner, co-op office, church, cabins) via portal zones
+- ⬜ Region atmosphere profiles blended by zone (fog color, density, weather, grade)
+
+### Phase 3 — Characters & animation
+- ⬜ Two-bone IK for feet on slopes and hands on objects
+- ⬜ Keyframe clip DSL (clips written in code) + blend tree
+- ⬜ Face rig (jaw, brows, eyelids) for close dialogue shots
+- ⬜ Clothing layers (coats, scarves) with spring-bone secondary motion
+- ⬜ Cast of ~25 unique NPCs from parameter presets
+
+### Phase 4 — The truck (core loop, like a vehicle-hub horror game)
+- ⬜ Hollow Electric bucket truck: drivable, raycast suspension, snow/ice traction
+- ⬜ Upgrades bought with salvaged copper: floodlights, arc-lamp turret, generator, plow blade, winch, armored cab, siren
+- ⬜ Garage hub at the co-op yard; truck as a safe zone when the cab lights are on
+- ⬜ Bucket lift to reach and repair lines
+
+### Phase 5 — Creatures & AI
+- ⬜ Perception: sight cone × light level, hearing (footsteps, engine, doors)
+- ⬜ Behavior trees + navmesh (A* over a walkable grid baked per cell)
+- ⬜ Director 2.0: tension curve, rest beats, scripted scares per region
+- ⬜ Old Hush (giant under the overpass), the Pale Ones (camcorder-only), the Callers (door mimics), the Drift (under the snow)
+- ⬜ Boss encounters for the Leaning Man (3 stages, final at the substation)
+
+### Phase 6 — Story content (1–10 hours)
+- ⬜ 6 chapters + prologue + 3 endings (see STORY.md)
+- ⬜ 40+ NPC side quests, 60 porch lights to restore, 24 cassette tapes, 12 lost pets
+- ⬜ Camera-rail cutscenes, radio broadcasts, phone calls
+- ⬜ Paper map tool (hand-drawn style rendered to canvas, marks update as you explore)
+
+### Phase 7 — Sound
+- ⬜ Full library integration (see sound list)
+- ⬜ Occlusion (raycast to listener muffles through walls), reverb zones (street, woods, underpass, interior)
+- ⬜ Adaptive music: ambience layers, stalk stingers, chase track, safe-zone theme
+
+### Phase 8 — UX, polish, accessibility
+- ⬜ Achievement gallery, chapter select, multiple save slots
+- ⬜ Subtitle size/background, colorblind-safe grade, motion-sickness options (no head bob, FOV), hold-vs-toggle
+- ⬜ Gamepad support
+
+### Phase 9 — Ship
+- ⬜ Profiling pass on low/mid/high hardware, automatic quality detection
+- ⬜ Production build (esbuild bundle, minified shaders), PWA offline cache
+- ⬜ Desktop build (Electron/Tauri) for storefronts
+
+---
+
+## 4. Milestones
+
+| # | Milestone | Playable result | Rough size |
+|---|---|---|---|
+| M0 | Foundation | Walk Alder Street at night, prologue, first Leaning Man encounter | this build |
+| M1 | Vertical slice | Prologue + Chapter 1 complete, truck drivable, 5 side quests, shadows | 3–4 weeks |
+| M2 | Open world alpha | All 6 regions blocked out, streaming, 3 creatures | 6–8 weeks |
+| M3 | Content complete | All chapters, endings, side quests, achievements | 8–12 weeks |
+| M4 | Beta | Full sound library, polish, accessibility, perf on low-end | 4 weeks |
+| M5 | Release | Builds for web + desktop | 2 weeks |
+
+---
+
+## 5. Working rules
+- New gameplay = new file in the right folder + a line in `content/manifest.js`.
+- Shaders live in `render/shaders/*.js` as template strings; shared GLSL goes in `common.js`.
+- All randomness is seeded (`core/rng.js`), so the world is identical every run.
+- No allocation inside `update()` loops; reuse scratch vectors.
+- Check the debug overlay (F3) after every renderer change: frame ms, draw calls, triangles.
+
+---
+
+## 6. Graphics v2: seeing the town, quality tiers, the flashlight, the mountains
+
+Requested after the foundation build. From the 190 m peak the town was four dots in
+fog at 47 fps, and the flashlight's haze ended in a flat disc against the sky.
+Causes found in the code:
+
+| Symptom | Cause |
+|---|---|
+| The town vanishes from the ridge | Camera far plane 700 m; town cells culled past 300 m; lamp glow extinction ignores height (`exp(-density·t)` instead of the height-fog integral); windows are sub-pixel and drop out |
+| A hard disc in the sky | The beam march stops at the 34 m flashlight range, so every sky pixel ends its haze on the same sphere |
+| Rings in the beam | `flashCookie` multiplies by `sin(t·42)` |
+| Haze looks pasted on | The beam's in-scatter outweighs the light it puts on surfaces |
+| The world ends | 1.5 km terrain square, nothing beyond it |
+
+### 6.1 Quality tiers
+One setting, five tiers, plus **Auto** (the default). Auto reads the WebGL renderer
+string and user agent once: ChromeOS, ARM GPUs (Mali, Adreno, PowerVR) and software
+renderers → Chromebook; Intel HD/UHD → Low; Iris/Apple M-base → Medium; other
+discrete GPUs → High; RTX / Radeon RX 6000+ / Apple Pro/Max → Ultra. Every value
+can still be changed by hand.
+
+| Setting | Chromebook | Low | Medium | High | Ultra |
+|---|---|---|---|---|---|
+| Render scale / pixel ratio cap | 0.5 / 1 | 0.67 / 1 | 0.85 / 1 | 1.0 / 1.5 | 1.0 / 2 |
+| Dynamic resolution | on (to 0.35×) | on | off | off | off |
+| Lamps per pixel | 6 | 8 | 12 | 16 | 24 |
+| View distance (far plane, terrain, town cells) | 1.2 km | 2 km | 3.5 km | 6 km | 12 km |
+| Forest draw distance | 220 m | 300 m | 420 m | 600 m | 900 m |
+| Flashlight beam march steps | 8 | 10 | 14 | 20 | 28 |
+| Terrain detail (LOD split factor) | 1.6 | 2.0 | 2.4 | 2.8 | 3.4 |
+| Bloom | off | on | on | on | on |
+| Weather particles | 0.25 | 0.4 | 0.7 | 1.0 | 1.0 |
+
+Dynamic resolution watches real frame time and steps render scale by 0.05 (down
+fast, up slowly, with hysteresis) to hold about 55 fps on weak machines.
+
+### 6.2 Distance and aerial perspective
+- **Fog = height fog + an aerial-perspective floor.** A thin constant haze
+  (`fogFloor`, set per atmosphere as a visibility in km) is added to the height fog,
+  so far terrain always fades to the horizon color. LOD changes and the world's edge
+  happen inside that haze.
+- **Correct glow extinction.** Lamp in-scatter is dimmed by the real height-fog
+  transmittance to the lamp, not the sea-level one, so a lamp seen from above
+  through thin air stays bright.
+- **Far plane 1.2–12 km** by tier, near plane 0.1 m with a 32-bit float depth
+  buffer. Terrain draws with a polygon offset, so roads and curbs win depth ties at
+  distance.
+
+### 6.3 Seeing the town from far away
+- **Far lights** (`render/FarLights.js`): one instanced point-sprite draw for every
+  lamp **and every lit window**. Each point is at least 1.5 px wide and keeps its
+  energy as it shrinks, so the town reads as a grid of sodium dots and warm windows
+  from the ridge, like real night photos. Points fade in past 60 m, where the real
+  halos and window geometry take over, so nothing doubles up. Lamps and windows
+  that switch off (blackouts, the Line falling) go dark here too.
+- **Town glow**: up to 8 light clusters (built automatically from the lamp list by
+  k-means at boot) light the fog above them, so the valley has a dim orange dome
+  you can see from the mountains, and it collapses when the power dies.
+- Town cells draw to the tier's view distance (and the town is small enough that
+  High and Ultra draw all of it).
+
+### 6.4 The flashlight
+Goal: a real two-D-cell incandescent flashlight. A bright hotspot with a soft
+spill, a lit circle where it lands, haze that is barely there except in thick fog,
+and no edge anywhere.
+- **Photometric falloff**: intensity / distance², no hard range cut. The beam just
+  gets too dim to see. The cutoff for shading cost is about 120 m, far past
+  visibility.
+- **Cookie**: a smooth hotspot (about 6°) inside a wide spill (about 24°), with a
+  faint, soft reflector ripple (no rings) and a tiny filament-color shift toward
+  the edge.
+- **Beam haze**: march to the depth buffer, or 140 m for sky pixels. Use the
+  inverse-square in-scatter with a Henyey-Greenstein phase (g = 0.55, so the beam is
+  brighter looking down it than across it), fog density and height. Interleaved
+  noise across 4 frames hides the steps. There's no maximum range, so it fades out
+  instead of stopping.
+- **Lit circle**: surfaces get the cookie × N·L × 1/d², so the circle is bright
+  close up and dim far away, exactly like a real torch on a wall versus down a
+  field.
+- **Handheld physics**: the light hangs from the hand, not the camera. A
+  spring-damper aims it (it lags quick turns and overshoots a little), with walk and
+  sprint bob, breathing sway, a small trembling shake when fear is high, and dips
+  on landing. The beam comes from the lens, slightly below and right of the eye, so
+  its parallax is visible on nearby walls.
+- **Battery**: as the cells drain, the filament warms (color shifts toward amber)
+  and dims. Story flicker is unchanged.
+
+### 6.5 The mountain range
+- **Quadtree terrain** (`world/Terrain.js` v2): a 16 km square split around the
+  camera into leaf tiles of 33×33 vertices, from 64 m tiles at your feet (2 m
+  spacing, the same as before) to 4 km tiles on the horizon. Tiles are built in a
+  queue with a ~2 ms per frame budget, nearest first, and cached; skirts hide the
+  seams between levels. This replaces the fixed 1.5 km grid, and boot gets faster
+  because only nearby tiles are fine.
+- **Heightfield**: the valley and wooded hills are unchanged near town. Beyond them
+  a **ring of ridged ranges** rises to 600–900 m peaks 3–6 km out, with domain-warped
+  ridges, valleys between them and snow above about 300 m. The playable area keeps
+  the same heights, so nothing placed today moves.
+- **Far forest**: below the treeline, far terrain is shaded as dark canopy (color
+  plus a noisy normal), which reads as forest at night. Real trees are instanced
+  out to the tier's forest distance.
+
+### 6.6 The woods take you (no boundary message, ever)
+`story/Wilderness.js`. Leaving town works like an out-of-bounds timer that the
+player can't see.
+- **Safe ground**: the town, inside the Line, plus road corridors listed per
+  episode. Anywhere else is the woods.
+- **Exposure** (0–1) rises while you're in the woods, faster the deeper you are:
+  about 4 min to the end at the tree line, about 1 min a kilometer out, and seconds
+  far out. It falls slowly once you're back on safe ground.
+- **Stages** (each one is only sound, light and the creature, never text):
+  1. *Quiet* (0.2): the ambience thins; insects stop.
+  2. *Company* (0.4): a branch snaps behind you, distant knocks, the flashlight stutters once.
+  3. *Watched* (0.6): the creature stands between the trees at 50–70 m and is gone when lit.
+  4. *Hunted* (0.8): dead air. Footsteps pace yours. It appears closer each time.
+  5. *Taken* (1.0): the flashlight dies, it comes from behind, and the screen cuts to black. You wake at the last checkpoint; nothing on screen says why.
+- Uses whatever entity is registered as `wildHunter` (the Leaning Man now, the
+  Neighbor later). The kill counts as a normal catch for stats and achievements.
+- Debug overlay (F3) shows `wild` exposure and stage for tuning; players never see it.
+
+### 6.7 Exit tests
+- From the 190 m peak, every street of town reads as lit dots and windows. 60+ fps on High at 1080p.
+- The flashlight never shows an edge against the sky; no visible rings; the circle on a wall 2 m away is bright, and at 40 m it's dim.
+- Chromebook tier holds 45+ fps on a 2020 Intel UHD Chromebook at its default scale.
+- Walking straight out of town ends in the dark within about 6 minutes, and no text appears at any point.
+
+### 6.8 Status (Dec 4, 2026)
+Built: all of §6.1–6.6. Files: `core/Settings.js` (tiers and auto-detect), `render/Renderer.js`
+(far plane, beam steps, dynamic resolution), `render/shaders/common.js` and `atmosphere.js`
+(haze layer, cookie, beam, glow), `render/FarLights.js`, `render/LightManager.js`
+(importance-sorted lamps, window lights, glow clusters, bounce), `tools/Flashlight.js`
+(handheld physics), `world/Terrain.js` (quadtree plus ranges), `world/World.js` (fog
+culling, raycast), `story/Wilderness.js`, and the lethal mode in `entities/LeaningMan.js`.
+
+Checked in the dev browser on an Intel UHD laptop (auto-detected as Low):
+- From the ridge the town shows as lamp and window points; the ranges fade into haze.
+- The flashlight against the sky shows no disc or rings, and there's a lit circle on walls.
+- In the woods, stages 4 and 5 end in the cut to black and a respawn in town.
+- No console errors.
+
+Not measured yet: real frame rates per tier. The browser pane was throttled
+during testing, so the 60 fps exit test still needs a run in a normal browser window.
+
+Tuning knobs: `FarLights` `KINDS` (far brightness per lamp type), `flashCookie`
+and the `55.0` gain in `directLight`, the beam gain `7.5` in `atmosphere.js`,
+`Wilderness` rates and stage thresholds.
