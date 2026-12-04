@@ -8,6 +8,9 @@ First-person episodic story horror game for the browser. three.js r170 (vendored
 - In the browser console, `window.wren` is the Game. F3 toggles the performance overlay.
 - `node --check <file>` is the quick syntax check; there's no test suite yet.
 
+## Open request from the owner (read this)
+@docs/notes/OPENING_REWRITE.md
+
 ## Where things are
 - **`HANDOFF.md`: where the last session stopped and what's next. Read it first, every session.**
 - `ROADMAP.md`: the production plan, open decisions (D1–D6) and the doc index.
