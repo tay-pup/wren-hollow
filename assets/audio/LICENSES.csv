@@ -36,3 +36,6 @@ footstep.dirt,sfx/footsteps/dirt_03.ogg,Kenney RPG Audio,Audio/footstep02.ogg,ht
 footstep.rock,sfx/footsteps/gravel_01.ogg,Kenney RPG Audio,Audio/footstep05.ogg,https://kenney.nl/assets/rpg-audio,Kenney,CC0,no,downmixed to mono, peak-normalized to -3 dBFS, OGG q5 (2026-12-04)
 footstep.rock,sfx/footsteps/gravel_02.ogg,Kenney RPG Audio,Audio/footstep06.ogg,https://kenney.nl/assets/rpg-audio,Kenney,CC0,no,downmixed to mono, peak-normalized to -3 dBFS, OGG q5 (2026-12-04)
 footstep.rock,sfx/footsteps/gravel_03.ogg,Kenney RPG Audio,Audio/footstep07.ogg,https://kenney.nl/assets/rpg-audio,Kenney,CC0,no,downmixed to mono, peak-normalized to -3 dBFS, OGG q5 (2026-12-04)
+ui.select,sfx/ui/select.ogg,Kenney Interface Sounds,Audio/select_001.ogg,https://kenney.nl/assets/interface-sounds,Kenney,CC0,no,downmixed to mono; peak-normalized to -6 dBFS; OGG q5 (2026-12-04)
+ui.objective,sfx/ui/objective_chime.ogg,Kenney Interface Sounds,Audio/bong_001.ogg,https://kenney.nl/assets/interface-sounds,Kenney,CC0,no,downmixed to mono; peak-normalized to -6 dBFS; OGG q5 (2026-12-04)
+ui.achievement,sfx/ui/achievement.ogg,Kenney Interface Sounds,Audio/confirmation_002.ogg,https://kenney.nl/assets/interface-sounds,Kenney,CC0,no,downmixed to mono; peak-normalized to -6 dBFS; OGG q5 (2026-12-04)

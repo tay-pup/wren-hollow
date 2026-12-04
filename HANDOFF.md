@@ -54,10 +54,14 @@ updating it and pushing.** Local sessions: `git pull` first.
    Kenney Impact Sounds (approved 2026-12-04): 24 files for footsteps (grass,
    concrete, wood, snow), door and pole knocks, tree knock, trash can lid and
    landing, all in `assets/audio/LICENSES.csv`. Picked by name, not by ear:
-   the owner should listen and swap any that sound wrong. Next to propose:
-   Kenney RPG Audio also done (13 files: jump, equip, flashlight clicks, chain,
-   creature creaks, dirt and gravel steps). Next: Interface Sounds (0.83 MB), UI Audio (0.41 MB),
-   then Freesound/Pixabay for ambience, hum, squelch and dogs.
+   the owner should listen and swap any that sound wrong. Kenney RPG Audio
+   also done (13 files: jump, equip, flashlight clicks, chain, creature creaks,
+   dirt and gravel steps), and Interface Sounds (menu select, objective,
+   achievement): 40 files in all. Kenney UI Audio is skipped (nothing left for
+   it to cover). **Still silent:** ambience beds, transformer hum, lamp buzz and
+   pops, power down/up, radio squelch, breathing, heartbeat, the creature's
+   steps/breath/vanish, branch snaps, dogs, stingers. These need Freesound
+   (needs an account: the owner signs in, never Claude) or Pixabay.
 4. V3 → V9 after that, one at a time, every tier checked. **Ask D1 before V8.**
 5. **Still waiting on the owner:** D1 (how humans are made), D2 (voice scope),
    D3 (release model). ROADMAP §2.
