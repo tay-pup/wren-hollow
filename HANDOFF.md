@@ -57,7 +57,8 @@ updating it and pushing.** Local sessions: `git pull` first.
    the owner should listen and swap any that sound wrong. Kenney RPG Audio
    also done (13 files: jump, equip, flashlight clicks, chain, creature creaks,
    dirt and gravel steps), and Interface Sounds (menu select, objective,
-   achievement): 40 files in all. Kenney UI Audio is skipped (nothing left for
+   achievement): 40 files in all, then from Pixabay the transformer hum
+   (60 Hz, seamless 58 s loop) and the night-town ambience bed (35 s loop). Kenney UI Audio is skipped (nothing left for
    it to cover). **Still silent:** ambience beds, transformer hum, lamp buzz and
    pops, power down/up, radio squelch, breathing, heartbeat, the creature's
    steps/breath/vanish, branch snaps, dogs, stingers. These need Freesound
@@ -67,10 +68,15 @@ updating it and pushing.** Local sessions: `git pull` first.
    D3 (release model). ROADMAP §2.
 
 ## Things to know
-- **Creature concept art from the owner (2026-12-04)**: notes in
-  `docs/art/REFERENCES.md` §1c. It has a face, three eyes, a stitched grin,
-  teeth, horns and claws, which CAST.md §5 currently forbids. **Waiting on the
-  owner** to choose how it fits before changing the bible or the model.
+- **The creature has a new design: the owner's own concept art** (2026-12-04,
+  sheets in `docs/art/creature/`, all drawn by the owner). Horned, three pale
+  eyes, a stitched toothed grin, ashen bristled skin, arms past the knees, long
+  black claws. CAST.md §5 is rewritten around it (the four rules are unchanged;
+  the face is saved for close, lit moments); BIBLE, CHARACTER_TECH §11, the E1
+  basement beat, Sofi's drawing (E2), Tommy's line (E3, text only, ID kept,
+  nothing recorded) and the concept page were updated. **The in-game model is
+  still the old procedural placeholder**: rebuild it to the sheets in Characters
+  v2 (V8), or sooner if the owner asks.
 - **New owner rule: no pop-in (CLAUDE.md).** The creature currently appears and
   hides by toggling `visible` instantly (`entities/LeaningMan.js` `appearAt`,
   `hide`; called from `prologue.js` door step, `Wilderness.js`, and the

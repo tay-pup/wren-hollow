@@ -161,7 +161,7 @@ driving to Marisol's mother's in Eugene. Their dog is still in the van.
 `[e2_del_ros_002]` **ROSA:** That's probably a sign, honey.
 
 The Delgados stay. The baby fusses. Sofi draws on receipt paper, and her drawings
-can be picked up (one shows a tall figure with no face, standing crooked by a pump).
+can be picked up (one shows a tall figure with three eyes and a big sewn-up smile, standing crooked by a pump).
 
 **The dilemma (midnight):** the baby's formula and the dog are in the van.
 `[e2_del_hec_002]` **HECTOR:** I'll run out to the van. Ten minutes. The formula's in the diaper bag.

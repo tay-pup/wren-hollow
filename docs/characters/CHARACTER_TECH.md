@@ -143,11 +143,11 @@ receivers, wrists and the red wheel; cold shivers.
 - The flashlight is held **in the hand**, not the camera (§10 of ENGINE.md graphics v2: physics).
 
 ## 11. The Neighbor (Path A, procedural)
-- **Rig:** the shared skeleton with stretched lengths (limbs +33%, head 80%), 4 four-joint fingers and an uneven clavicle offset. Built in code like the current LeaningMan, but on the shared rig.
+- **Rig:** the shared skeleton with stretched lengths (limbs +33%, head 80%), long four-joint fingers with claws, two short horns, three eye sockets, and an uneven clavicle offset. Built in code like the current LeaningMan, but on the shared rig.
 - **Pose library:** ~24 hand-authored **lean poses** (around a corner left or right, through a doorway, from behind a tree, hanging past a pole, crouched in a hatch, standing straight). Each "jump" between looks picks a pose that fits the cover it's using. **It never animates between poses while seen.**
 - **The unfold** (E3 hatch, E5): one long keyframed clip, the only time it moves on screen.
-- **Material:** albedo `#0b0b0c`, zero specular, roughness 1, a fine bark/burned-paper detail normal visible only under strong light. **Light sink:** it registers a sphere (r ≈ 3 m) that the atmosphere pass uses to **subtract in-scatter**, so fog around it is darker than fog elsewhere.
-- **Eyeshine:** emissive `#7a1410` scaled by the light hitting the eye position (flashlight and lamps) × facing. It's invisible in total darkness.
+- **Material:** ashen grey skin (dry, low specular, roughness ~0.85) with hands darkening to near-black at the claws, a bristle-hair layer (alpha cards on Ultra/High, a noise-darkened albedo below), stitched seams and slashes in the normal map, and a wet mouth and drip (the only glossy part). Detail shows only under the flashlight; at range it stays a dark silhouette. **Light sink:** it registers a sphere (r ≈ 3 m) that the atmosphere pass uses to **subtract in-scatter**, so fog around it is darker than fog elsewhere.
+- **Eyeshine:** three eyes, a pale near-white emissive scaled by the light hitting the eye position (flashlight and lamps) × facing. They're invisible in total darkness.
 - **Silhouette check:** at any distance in fog it must read as *a person, wrong*. The lineup on the concept page is the reference.
 
 ## 12. Background people (Path A)

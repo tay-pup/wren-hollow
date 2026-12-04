@@ -257,7 +257,7 @@ shot: tape14 is weaker, and a narrator line notes "most of it is just me breathi
 
 `[e3_hatch_kit_002]` **KIT:** *(a whisper, almost a prayer)* Stay. Stay. Stay. You stay right there.
 
-`[e3_hatch_tom_002]` **TOMMY:** *(as they back away; small)* It's got no face, Kit.
+`[e3_hatch_tom_002]` **TOMMY:** *(as they back away; small)* It's smiling, Kit. Why's it smiling?
 
 **Gene is at the top of the adit** when they come out. He has a lantern, and
 he's white as paper.

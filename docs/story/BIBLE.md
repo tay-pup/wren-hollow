@@ -73,7 +73,7 @@ Neighbor**. Abel calls it **"the tall fella."** It is never explained. Abel
 comes closest: *"It isn't a man. It's what's left when you take the light out of
 a room."*
 
-**What it looks like** (full spec in [CAST.md](../characters/CAST.md#the-neighbor)): 2.8 m tall and starved-thin, with limbs a third too long and four long fingers. Its skin is matte, wet-charcoal black and drinks light: no shine, no highlights. Its head is small and featureless. Two dim red points of eyeshine appear only when light hits it. It always stands crooked.
+**What it looks like** (full spec in [CAST.md](../characters/CAST.md#the-neighbor)): 2.8 m tall and starved-thin, with limbs a third too long and arms that hang past its knees, ending in long black claws. Its skin is ashen grey and bristled, crossed with stitched seams. Its small bald head has two short horns, a seam down the skull, **three pale eyes** that catch light, and a **stitched ear-to-ear grin** full of teeth, dripping. It always stands crooked. (Design: the owner's concept sheets, `docs/art/creature/`.)
 
 ### The rules (the gameplay is built on these)
 1. **Light is a wall.** It cannot enter lit space or touch a lit person. Strong light held on it drives it back.

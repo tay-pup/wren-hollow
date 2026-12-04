@@ -394,29 +394,37 @@ Five E1 segments plus barks throughout.
 ## 5. The Neighbor
 
 *Children call it the Leaning Man. The Lamplighters call it the Neighbor.
-Abel calls it the tall fella.* It's never explained. It's designed so that it
-**can be fully lit and still be wrong.**
+Abel calls it the tall fella.* It's never explained. **Design: the owner's
+concept sheets (2026-12-04), `docs/art/creature/`.** The look below is theirs;
+the rules it plays by (BIBLE.md) are unchanged.
 
 | | |
 |---|---|
-| **Height** | **2.8 m** standing straight, which it almost never does. Typical pose: 2.4–2.6 m, leaning. |
-| **Proportions** | A human skeleton plan, stretched: **limbs a third too long** (forearm and shin especially). A narrow ribcage, a starved waist, hips barely wider than the spine. Shoulders sloped and **uneven** (left higher). |
-| **Head** | **Small**: 80% of a human head on a 2.8 m body. Smooth and featureless: no nose, no mouth, no ears. A faint suggestion of brow and cheekbone under the skin, like a face pressed from behind a sheet. **Two dim red points of eyeshine** (`#7a1410`, emissive only when a light hits them, falling off with the light's angle) set slightly too far apart. |
-| **Hands** | **Four long fingers**, no thumb. Each finger is ~22 cm with an extra joint, ending in blunt, slightly flattened tips. When it holds a door frame, all four fingers wrap the edge. |
-| **Skin** | Matte, **wet-charcoal black** (`#0b0b0c`). **It drinks light**: no specular at all, roughness 1, and the atmosphere pass subtracts in-scatter in a radius around it, so fog near it is *darker* than fog elsewhere. Under a strong flashlight you see subtle surface texture: tight, fine, like wet bark or burned paper. |
-| **Posture** | **Always crooked.** The spine curves to one side; the head hangs past the shoulder; one arm hangs lower. It **leans around edges**: corners, door frames, trees, pump islands, the hatch. It stands in the open only in total darkness. |
-| **Motion** | Never seen moving in light (rule 2). When unobserved: **in jumps**. Between looks it is simply closer, posed differently. When we do show it moving (the hatch in E3, the Throat in E5), it's **slow, jointed and folding**, like an umbrella opening backwards. It never runs. |
-| **Sound** | **No breath, no footsteps.** Ice creaking where it stands. **Knocks**: a single knuckle on wood, measured. Its "voice" is the Callers; it never makes its own sound. |
-| **Light response** | It cannot enter lit space (rule 1). Light **held** on it presses it back slowly; it **leans away** from the beam like a plant from a wind. |
-| **The end (C)** | In full light with no edge left, it **stands up straight** for the first and only time, and then it's gone: a dark shape where the background shows through, then just background. |
+| **Height** | **2.8 m** standing straight, which it almost never does. Typical pose: 2.2–2.6 m, hunched or leaning. |
+| **Proportions** | A human plan, starved and stretched: **arms long enough to hang past the knees**, shins and forearms far too long, a narrow ribcage with the ribs showing, a pinched waist, bony knees. Shoulders sloped and uneven. Feet long, with clawed toes. |
+| **Head** | Small and **bald**, on a long thin neck. Two **short horns** at the crown. A **stitched seam** runs down the middle of the skull. **Three eyes**: two stacked on one side, one on the other, set in dark bruised sockets; they're **pale, almost white points that catch light** (eyeshine) and go dark in total darkness. A **stitched ear-to-ear grin**: the mouth is sewn into a too-wide smile with **bare, crowded teeth**. Small cheek slits where the stitches pull. Dark fluid runs from the mouth down the chin and neck (sheets 1, 3B). Ears small and set low. Head variant **B** on sheet 3 is the one drawn on the full bodies (sheet 4). |
+| **Hands** | Long, bony fingers with an extra joint and **long hooked black claws**; the hands and forearms darken to near-black toward the tips (sheet 1). When it holds a door frame or a pole, the fingers wrap the edge and the claws rest on the wood. |
+| **Skin** | **Ashen grey**, dry and tight over bone, with sparse coarse **bristly hair** along the arms, legs and back (sheet 4). Dark slashes and stitched seams cross the torso and thighs. Matte, low specular, so it never looks shiny or wet except the mouth. It stays a dark shape at a distance in fog; the detail is a reward (and a punishment) for the flashlight. |
+| **Posture** | **Always crooked.** Three key poses from the sheets: **hunched over almost double**, head hanging forward and dripping (sheet 1, right); **crouched on its heels** with one clawed hand on the ground (sheet 1, centre); a **wide, low stance** with the arms hanging to the shins (sheet 4A). It **leans around edges** (corners, door frames, poles, trees) and stands in the open only in total darkness. |
+| **Motion** | Never seen moving in light (rule 2). When unobserved: **in jumps**: between looks it is simply closer, posed differently. When we do show it moving (the hatch in E3, the Throat in E5), it's **slow, jointed and folding**. It never runs. |
+| **Sound** | **No breath, no footsteps.** Ice creaking where it stands; a wet drip from the mouth when it's close and still. **Knocks**: a single knuckle (a claw tip) on wood, measured. Its "voice" is the Callers; the grin never opens to make its own sound. |
+| **Light response** | It cannot enter lit space (rule 1). Light **held** on it presses it back slowly; it **leans away** from the beam, and the three eyes flare white. |
+| **The end (C)** | In full light with no edge left, it **stands up straight** for the first and only time, and then it's gone. |
 
-**Concept brief:** *Three sheets.*
-1. *Silhouette: half of it leaning out from behind a door frame at the edge of a flashlight beam, four fingers wrapped round the frame, the head hanging past it.*
-2. *A full-body turnaround, lit flat, with a 1.75 m human for scale.*
-3. *"The hatch": unfolding out of a 60 cm opening in camcorder light, black-and-white viewfinder treatment.*
+**How much to show.** The design reads in layers, so it's revealed in layers:
+far away it's a crooked grey shape with three white points; in the flashlight at
+mid range you get the horns, the arms and the claws; **the stitched grin and the
+teeth are saved for close, lit moments** (E1's porch, the E3 hatch, E5). Never
+show it in full, flat light before E5.
 
-**Forbidden:** teeth, a mouth, claws, jump-scare screams, visible ribs (too
-"zombie"), any face. It's a person-shaped absence, not a monster.
+**Concept sheets** (`docs/art/creature/`): `01_painted_poses.jpg` (body,
+poses, dripping), `02_face_studies.jpg` (early faces), `03_heads_A-D.jpg`
+(head variants; B is the one carried forward), `04_bodies_A-B.jpg` (final
+head on two full bodies). Still to draw: a turnaround with a 1.75 m human for
+scale, and the hand on a door frame.
+
+**Forbidden:** jump-scare screams, running, a visible tongue or open-mouth
+roar (the grin stays stitched), gore beyond the drip. It's patient, not frantic.
 
 ---
 

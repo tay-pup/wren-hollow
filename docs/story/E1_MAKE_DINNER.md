@@ -740,7 +740,7 @@ outside the flashlight.
 toward the stairs only while the flashlight is on him. If the beam leaves him, he
 stops and starts counting again. **Behind the furnace,** in the corner, something
 tall is leaning out. It appears **only when the beam passes over that corner**:
-two dim red points at ~2.6 m, a crooked shoulder, then gone the next time. Each
+three pale points of eyeshine at ~2.6 m, a crooked shoulder, then gone the next time. Each
 time the player looks away from the corner for more than 4 s, it is **closer**
 next time (rule 2). Three visits at most. It never touches anyone in E1. This is
 a glimpse, not an attack.
