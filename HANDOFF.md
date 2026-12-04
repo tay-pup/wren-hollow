@@ -64,7 +64,7 @@ updating it and pushing.** Local sessions: `git pull` first.
 
 ## Things to know
 - **The owner sent real photos and a clip** (wet road, fog, headlight
-  reflections): notes in  §1b, for V2 and V6.
+  reflections): notes in `docs/art/REFERENCES.md` §1b, for V2 and V6.
 - Rules in `CLAUDE.md` always apply.
 - Commits use the owner's GitHub **no-reply** address, never their real email.
 - `afterdark_block09/` and `v020_original/` (school laptop only) are not in
