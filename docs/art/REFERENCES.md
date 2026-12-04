@@ -18,6 +18,42 @@ made; we never copy a composition, layout, logo, scene or asset.*
   "PLAY" screens, monospace date stamps, tracking noise). This is the source of
   our title cards, not any game.
 
+## 1b. The owner's own photos (2026-12-04)
+Four phone photos and a 4-second clip the owner took on a rural road on a wet,
+foggy December afternoon (flat farmland, tree lines, a farmstead, a two-lane road
+with poles and a pole-mount transformer, a car with headlights on in the rain).
+They're the owner's own, so they could be committed later if the owner wants
+(ask first); for now only these notes are in the repo. **For later steps
+(V2 light, V6 weather and wet surfaces).**
+
+- **Fog eats contrast, not just distance.** Tree lines 300–500 m away are
+  mid-grey silhouettes with no dark values left; the nearest trees keep their
+  near-black branches. The sky and the far ground meet in one pale grey band.
+  Our fog should flatten *value* with distance, keep a slight cool tint, and
+  never turn the sky blue-black in daytime scenes.
+- **Bare deciduous trees read as fine branch lace** against the sky (dense
+  twig tips, a few thick limbs), plus some dark conifers. Good target for V3.
+- **Winter ground isn't one color:** muddy brown tilled rows, short bright
+  green winter grass, straw-colored dead verge grass and weed stalks along the
+  road edge, with a pale salt/sand line on the asphalt edge.
+- **Wet road + headlights (the clip):** each headlight makes a long vertical
+  **streak reflection** down the road toward the camera, broken up by the road's
+  roughness, much longer than it is wide. The asphalt goes dark and glossy,
+  puddles and tire tracks show as brighter smears, and the painted lines read
+  brighter wet. Headlights are cool white with a slightly green-yellow cast in
+  the haze, and bloom softly. This is V6's wet-road target (stretched specular
+  reflections, not mirror reflections).
+- **Rain on the lens:** out-of-focus droplet bokeh on the windshield at the
+  bottom of the frame. A possible camera-only effect for in-car scenes (V9).
+- **Poles and wires:** wooden poles with a crossarm, **two can transformers**
+  mounted high, a fan of sagging wires at different heights crossing the road,
+  a guy wire. Wires are thin dark lines that almost vanish against bright fog.
+- **The farmstead at dusk:** white barns and sheds go grey-blue in fog, with
+  **one or two small warm yard lights** already on. A tiny warm point in a big
+  cold grey scene is the whole mood.
+- The car in the clip is modern; we take only how the light behaves, never the
+  vehicle (the game is 1996).
+
 ## 2. What the owner's clips show (2026-12-04)
 The owner sent five screen recordings of a Fears to Fathom menu and episode
 start (with a streamer's face cam, ignored) plus one in-game screenshot. Our
