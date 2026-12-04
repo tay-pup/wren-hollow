@@ -88,3 +88,7 @@ The owner played it on Chromebook and Ultra tiers and said:
 
 These quick fixes were checked only briefly (the game loads and plays, no shader
 errors). Look at them on every tier before starting V1.
+- **Last word from the owner:** they don't like the lamp lighting "at all":
+  the **bright yellow** color in particular. Rethink lamp color and intensity
+  from real night photos (sodium, mercury-vapor, incandescent porch bulbs) as
+  part of V2. They'll pick this up at home.
