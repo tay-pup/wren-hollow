@@ -339,3 +339,54 @@ during testing, so the 60 fps exit test still needs a run in a normal browser wi
 Tuning knobs: `FarLights` `KINDS` (far brightness per lamp type), `flashCookie`
 and the `55.0` gain in `directLight`, the beam gain `7.5` in `atmosphere.js`,
 `Wilderness` rates and stage thresholds.
+
+---
+
+## 7. Engine v3: the plan (not started)
+
+*Requested by the owner on 2026-12-04, planned the same day and not started yet.*
+The goal is **a genuine engine to build every episode on**, aiming at Unreal 5
+*feel* in the browser. Owner's words: "deepen the lighting and physics engine… a
+system for building faces with the characters, clothes, accessories, shadows,
+realistic lighting, particle effects, weather, moving branches, grass, power
+lines, lights actual lamps, movement physics", and "one of the most massive
+browser projects out there".
+
+**Being honest about "UE5 level".** The browser has no Nanite or Lumen, and
+Chromebooks are a hard floor (CLAUDE.md). What we can reach is the *look* UE5
+games get at small scale: real shadows, bounce light, wet surfaces, wind,
+volumetrics, believable faces, all tiered so Ultra is lavish and Chromebook still
+runs. Stay on **WebGL2** (three r170) for v3. Keep a **WebGPU** path in mind
+(three's `WebGPURenderer`/TSL) but don't port to it until WebGL2 hits a wall.
+
+**Art direction comes from real reference images.** Before v3's visual work,
+gather actual screenshots of Fears to Fathom (official Steam page and press kit)
+and other references. Store **links and our own written notes** in
+`docs/art/REFERENCES.md`; don't commit their images (copyright). Study the
+grain, camera, light color, interior density and faces, and write down what we
+take and what we don't (FEARS_TO_FATHOM.md §3, originality rule).
+
+### 7.1 Build order
+Each step is one or more sessions and ends with its exit test on **every tier**.
+
+| # | System | What it means here | Chromebook floor |
+|---|---|---|---|
+| V1 | **Shadows** | Cascaded moon/sky shadow maps (2–4 cascades), a **lamp shadow atlas** for the N most important lamps (spot and cube), soft PCF/PCSS, contact shadows near the camera, flashlight shadow | Blob shadows plus 1 lamp shadow |
+| V2 | **Real lamps and light** | Modeled fixtures (cobra-head street lamps, porch globes, bare bulbs, TVs) with emissive bulbs, **IES-style light profiles**, clustered forward lighting for many more lamps, GTAO/SSAO, baked **irradiance probes** per district for bounce, AgX tonemap and auto-exposure | Fewer lamps, no AO, no probes |
+| V3 | **Wind and vegetation** | One global wind field. Trees with trunk/branch/leaf sway (vertex animation from baked pivot data), **moving branches**, GPU-instanced **grass** with LOD and player bending | Trees sway, no grass |
+| V4 | **Power lines** | Catenary wires pole to pole with wind sway, insulators and transformers, sparks and arcing for outages (story-critical: the Co-op, ice storm) | Static wires |
+| V5 | **Particles** | GPU instanced particles, soft and lit by lamps: dust in the flashlight beam, breath vapor, sparks, smoke, snow, rain splashes | Capped counts |
+| V6 | **Weather** | Rain, snow, sleet and **freezing rain** with wind; wet surfaces (darkening, puddles, ripples, reflections on Ultra); iced wires and branches; fog banks | Simple rain and snow, no reflections |
+| V7 | **Movement physics** | Character controller v2: acceleration curves, slopes, step-up, crouch, lean, footstep surfaces, head bob tied to steps. **Prop physics** via vendored **Rapier** (`rapier3d-compat`, Apache-2.0, a single JS file with embedded WASM, fits "no build step"): pick up, throw, hinged doors | Same controller, fewer physics bodies |
+| V8 | **Characters v2: the face builder** | This is decision **D1** (B recommended: MPFB2/MakeHuman CC0 base meshes). Morph-target faces, a **character builder tool page** (`tools/character-builder/`) to build every CAST.md face, layered **clothes**, bone-attached **accessories** (glasses, hats, pins), hair cards, skin (SSS approximation) and eye shaders, visemes for lip-sync | Lower LOD meshes, simpler skin |
+| V9 | **Post and camera** | TAA (helps foliage), the "Tape" look (grain, chroma bleed, sharpen, slight posterize), lens dirt, subtle chromatic aberration, motion blur option | Grain only |
+
+**Exit test for v3:** the Alder Street block at night, in freezing rain and wind:
+swaying trees and wires, lamp and flashlight shadows, wet road reflections on
+Ultra, a builder-made character talking under a porch light. It must hold the
+target on the reference machine and stay playable on the Chromebook tier.
+
+### 7.2 Where v3 sits
+v3 replaces the narrower "Shadows" and "Characters v2" rows of ROADMAP P2 and
+sits between P1 and P2 as **P1.5**. P1's exit (D1–D3 decided, E1 script locked,
+cast assigned) can run in parallel, because it's writing and casting, not code.

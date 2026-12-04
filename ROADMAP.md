@@ -90,6 +90,8 @@ D1–D3 are made.
 | [docs/characters/CHARACTER_TECH.md](docs/characters/CHARACTER_TECH.md) | Humanoid v2: skeleton, face rig, visemes, eyes, hair, clothing layers, materials, LODs, animation list |
 | [docs/systems/DIALOGUE.md](docs/systems/DIALOGUE.md) | Dialogue system v2: script format, conversation modes, choices, subtitles, barks, memory |
 | [docs/systems/VOICE.md](docs/systems/VOICE.md) | Real voice lines: IDs, file layout, manifest schema, recording guide for you and your friends, processing, lip-sync, consent |
+| [docs/casting/CASTING.md](docs/casting/CASTING.md) | **Casting sheet:** every voiced role with a slot for the actor's name, where their lines are, how they should sound, and how to record crisp audio with our gear |
+| [HANDOFF.md](HANDOFF.md) | Where the work stopped last and what to do next (read first in a new session) |
 | [docs/concept/index.html](docs/concept/index.html) | Concept sheet: the cast to scale in wardrobe colors, palettes, the Neighbor, graphics v2 captures |
 | [docs/audio/SOUND.md](docs/audio/SOUND.md) | The sound library: free sources and their licenses (Sonniss, Freesound CC0/CC-BY, Kenney, Pixabay), the license ledger, buses, the silence system, footsteps, the full SFX list |
 | [docs/research/FEARS_TO_FATHOM.md](docs/research/FEARS_TO_FATHOM.md) | What we learn from the genre's main reference, and the line we don't cross |
@@ -114,6 +116,14 @@ resolution. The town visible from the ridge (far lights, town glow, aerial haze,
 fog culling). A photometric handheld flashlight. Quadtree terrain with a
 procedural mountain range. The woods take you (an out-of-bounds hunt with no
 UI).
+
+### P1.5 — Engine v3 ⏭ *(next; requested 2026-12-04; [ENGINE.md §7](docs/engine/ENGINE.md))*
+A real engine to build every episode on: shadows, real lamps and bounce light,
+wind with moving branches and grass, power lines, particles, weather, movement
+and prop physics, and the character/face builder with clothes and accessories.
+Nine steps, V1–V9, each passing on every tier. Art direction comes from actual
+reference images first (`docs/art/REFERENCES.md`). P1's writing and casting
+work continues alongside it.
 
 ### P1 — Pre-production 🔶 *(this document set)*
 - Story bible, all six episodes, the opening, the town, the cast, and the system specs

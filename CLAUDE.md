@@ -9,7 +9,9 @@ First-person episodic story horror game for the browser. three.js r170 (vendored
 - `node --check <file>` is the quick syntax check; there's no test suite yet.
 
 ## Where things are
-- `ROADMAP.md`: the production plan, open decisions (D1–D6) and the doc index. Read it first.
+- **`HANDOFF.md`: where the last session stopped and what's next. Read it first, every session.**
+- `ROADMAP.md`: the production plan, open decisions (D1–D6) and the doc index.
+- `docs/casting/CASTING.md`: voice roles, actor slots, recording advice for the owner's gear.
 - `docs/story/`: BIBLE.md, the opening and episodes E1–E6. `docs/world/TOWN.md` is the map. `docs/characters/`: CAST and CHARACTER_TECH.
 - `docs/systems/`: DIALOGUE and VOICE. `docs/audio/SOUND.md`. `docs/engine/ENGINE.md` (§6 is Graphics v2). `docs/concept/index.html`.
 - Code: `src/core` (loop, settings, registry), `src/render` (renderer, shaders, lights, FarLights),
