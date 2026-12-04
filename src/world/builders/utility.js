@@ -60,7 +60,7 @@ export function buildPowerPole(b, { x, y, z, dx, dz, transformer = false }, ctx)
 
 // Catenary wires between consecutive poles, as one LineSegments buffer.
 export function buildWires(poleAnchors, material) {
-  const verts = [];
+  const verts = [], sway = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   for (let p = 0; p < poleAnchors.length - 1; p++) {
     const A = poleAnchors[p], B = poleAnchors[p + 1];
@@ -68,17 +68,23 @@ export function buildWires(poleAnchors, material) {
       const span = A[w].distanceTo(B[w]);
       const sag = span * 0.028 + (w === 3 ? 0.3 : 0);
       const N = 12;
+      // Unit vector across the span (horizontal), for the wind swing.
+      const ax = -(B[w].z - A[w].z) / span, az = (B[w].x - A[w].x) / span;
+      const amp = span * 0.006 + (w === 3 ? 0.1 : 0);
       for (let i = 0; i < N; i++) {
         const t0 = i / N, t1 = (i + 1) / N;
         a.lerpVectors(A[w], B[w], t0); a.y -= sag * 4 * t0 * (1 - t0);
         b.lerpVectors(A[w], B[w], t1); b.y -= sag * 4 * t1 * (1 - t1);
         verts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        sway.push(amp * 4 * t0 * (1 - t0), ax, w * 0.7 + p * 1.3, az, amp * 4 * t1 * (1 - t1), ax, w * 0.7 + p * 1.3, az);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute('aSway', new THREE.Float32BufferAttribute(sway, 4));
   g.computeBoundingSphere();
+  g.boundingSphere.radius += 2; // room for the swing
   const lines = new THREE.LineSegments(g, material);
   lines.matrixAutoUpdate = false;
   return lines;

@@ -134,7 +134,7 @@ of rye and **his hat on the table, crown down.** He didn't go on the walk.
 which the ending table checks).
 `[e5_walt_walt_001]` **WALT:** Get in. Get in, get in. *(He bolts the door.)*
 
-`[e5_walt_walt_002]` **WALT:** I called Lyle on Thursday. When the lights went. I told him you'd gone up to the transformer alone. I told him who was home.
+`[e5_walt_walt_002]` **WALT:** I called Lyle on Thursday. When the lights went. I told him you'd gone up to Ruth's alone. I told him who was home.
 
 `[e5_walt_walt_003]` **WALT:** I've been sitting in that truck every night since, telling myself I was watching over you. *(beat)* I was making sure you stayed put.
 

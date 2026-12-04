@@ -114,7 +114,7 @@ export class World {
     this.treeMat = createWorldMaterial(this.lights, { wind: 1 });
     this.doubleMat = createWorldMaterial(this.lights, { side: THREE.DoubleSide });
     this.terrainMat = createWorldMaterial(this.lights, { terrain: true, forestDist: this.forestDist });
-    this.lineMat = createLineMaterial();
+    this.lineMat = createLineMaterial(this.lights);
 
     const t = [performance.now()];
     const lap = () => { t.push(performance.now()); return (t[t.length - 1] - t[t.length - 2]).toFixed(0); };

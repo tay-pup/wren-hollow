@@ -37,6 +37,9 @@ export class LightManager {
       uGlowCol: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) },
       uTime: { value: 0 },
       uSnap: { value: 0 },
+      uDebugView: { value: 0 },
+      uSnow: { value: 0 },      // snow cover on the ground and roofs (atmosphere)
+      uWindAmp: { value: 0.4 }, // wind strength for trees and wires (atmosphere) // dev: lighting-only view for tuning shadows and lamps
       // Up to 4 world rects (minX, minZ, maxX, maxZ) whose lit windows go dark.
       uBlackoutRect: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) },
       uBlackoutAmt: { value: new THREE.Vector4(0, 0, 0, 0) },

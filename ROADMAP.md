@@ -148,7 +148,7 @@ under a shadowed lamp, at 240 fps on the reference machine.
 
 ### P3 — Episode 1 vertical slice: *Make Dinner* · **L**
 - The Pike house: kitchen, living room, stairs, two bedrooms, bathroom, basement, garage
-- Exteriors: Walt's porch and the substation yard; Alder Street gets its full prop pass
+- Exteriors: Walt's porch and Ruth Halvorsen's porch at the north end; Alder Street gets its full prop pass
 - Cast at full quality: Morgan (arms and hands), Abel, Walt, Carl Voss, Deacon (silhouette), the Leaning Man v2; Mom and Dot as voice only
 - All Episode 1 voice lines recorded and processed
 - **Exit:** five outside playtesters finish it in 60–80 minutes with no blockers, and at least three say it scared them. Then **release Episode 1.**
@@ -197,7 +197,7 @@ under a shadowed lamp, at 240 fps on the reference machine.
 ### Episodes
 | Ep | Title | Protagonist | Night | Length | New locations | Voice lines |
 |---|---|---|---|---|---|---|
-| 1 | Make Dinner | Morgan Pike, 17 | Thu Dec 19 | 70 min | Pike house, substation | ~260 |
+| 1 | Make Dinner | Morgan Pike, 17 | Thu Dec 19 | 70 min | Pike house, Alder Street | ~260 |
 | 2 | Graveyard Shift | Rosa Imbert, 19 | Fri Dec 20 | 60 min | Rimrock Mini Mart, overpass | ~300 |
 | 3 | Tape 14 | Kit Halvorsen, 16 | Sat Dec 21 (day→dusk) | 65 min | Cutter's Dam powerhouse, tunnels | ~280 |
 | 4 | Dispatch | June Ferris, 20 | Sat Dec 21 (night) | 60 min | Co-op dispatch office | ~340 |
@@ -215,7 +215,7 @@ under a shadowed lamp, at 240 fps on the reference machine.
 
 ## 6. Changes owed to the current build
 These get done in P2/P3, not now.
-- [ ] Prologue radio line: "Kit's stuck out on Route 9" → "Ray's stuck out on Route 9" (Kit is now a 16-year-old)
+- [x] Prologue radio line: "Kit's stuck out on Route 9" → "Ray's stuck out on Route 9" (Kit is now a 16-year-old)
 - [ ] The prologue's **hat figure** becomes **Deacon Sorensen** (a Lamplighter), not an anonymous NPC
 - [ ] The prologue becomes Act II of Episode 1. The new Act I (kitchen, Grandpa, phone call) comes before it.
 - [ ] The Leaning Man follows the rules in BIBLE.md §4, including *counting* and *don't wave*

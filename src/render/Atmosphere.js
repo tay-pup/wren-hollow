@@ -30,10 +30,11 @@ export const DEFAULT_PROFILE = {
   weather: 'none',     // none | rain | snow
   weatherAmount: 0,
   wind: 0.4,
+  snow: 0,             // snow cover on the ground and roofs, 0..1
 };
 
 const NUM_KEYS = ['fogDensity', 'fogHeightFalloff', 'fogBase', 'haze', 'scatter', 'beam', 'clouds', 'stars',
-  'exposure', 'saturation', 'contrast', 'vignette', 'ca', 'bloom', 'weatherAmount', 'wind'];
+  'exposure', 'saturation', 'contrast', 'vignette', 'ca', 'bloom', 'weatherAmount', 'wind', 'snow'];
 const COLOR_KEYS = ['fogColor', 'skyTop', 'skyHorizon', 'cloudColor', 'moonColor', 'skyAmbient',
   'groundAmbient', 'shadowTint', 'highTint'];
 
@@ -117,6 +118,8 @@ export class Atmosphere {
     lu.uMoonCol.value.setRGB(c.moonColor.x, c.moonColor.y, c.moonColor.z);
     lu.uSkyAmb.value.setRGB(c.skyAmbient.x, c.skyAmbient.y, c.skyAmbient.z);
     lu.uGroundAmb.value.setRGB(c.groundAmbient.x, c.groundAmbient.y, c.groundAmbient.z);
+    lu.uSnow.value = c.snow;
+    lu.uWindAmp.value = c.wind;
 
     const cu = r.compMat.uniforms;
     cu.uExposure.value = c.exposure;

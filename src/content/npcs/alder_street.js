@@ -23,8 +23,8 @@ function waltLines(g) {
   if (step === 'radio') return [
     "That's my radio squawking on the rail. Answer it. It'll be Dot.",
   ];
-  if (step === 'transformer' || step === 'breaker') return [
-    'North end. Past the barricade, by the poles.',
+  if (step === 'welfare' || step === 'door') return [
+    "Ruth's? Last house on the right before the barricade.",
     "Keep that light moving. Don't let it settle on you.",
   ];
   if (g.flags.has('prologue_done')) return [

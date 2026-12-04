@@ -7,6 +7,9 @@ import * as THREE from 'three';
 // the instance buffers is uploaded. Result: 2 draw calls per variant no matter
 // how big the forest is, and full detail only where you can see it.
 const REFRESH_MOVE = 4;   // meters of camera travel before re-bucketing
+// Near instances within this distance are written first, so shadow passes can
+// draw just them (mesh.userData.shadowCount; render/ShadowAtlas.js).
+export const SHADOW_DIST = 35;
 
 export class Vegetation {
   constructor(scene, { nearDist = 65, farDist = 420 } = {}) {
@@ -48,11 +51,13 @@ export class Vegetation {
       this.scene.add(mesh);
       return mesh;
     };
+    const far = variant.lod ? make(variant.lod) : null;
+    if (far) far.userData.lod = true;
     this.sets.push({
       id, n, mats, cols, xz,
       maxDist: variant.maxDist ?? this.farDist,
       near: make(variant.geometry),
-      far: variant.lod ? make(variant.lod) : null,
+      far,
     });
   }
 
@@ -78,10 +83,21 @@ export class Vegetation {
       const nearM = s.near.instanceMatrix.array, nearC = s.near.instanceColor.array;
       const farM = s.far?.instanceMatrix.array, farC = s.far?.instanceColor.array;
       let a = 0, b = 0;
+      const sh2 = SHADOW_DIST * SHADOW_DIST;
+      // Pass 1: instances close enough to cast lamp/flashlight shadows.
+      for (let i = 0; i < s.n; i++) {
+        const dx = s.xz[i * 2] - cam.x, dz = s.xz[i * 2 + 1] - cam.z;
+        if (dx * dx + dz * dz >= sh2 || dx * dx + dz * dz > max2) continue;
+        nearM.set(s.mats.subarray(i * 16, i * 16 + 16), a * 16);
+        nearC.set(s.cols.subarray(i * 3, i * 3 + 3), a * 3);
+        a++;
+      }
+      s.near.userData.shadowCount = a;
+      // Pass 2: everything else.
       for (let i = 0; i < s.n; i++) {
         const dx = s.xz[i * 2] - cam.x, dz = s.xz[i * 2 + 1] - cam.z;
         const d2 = dx * dx + dz * dz;
-        if (d2 > max2) continue;
+        if (d2 > max2 || (d2 < sh2 && d2 <= max2)) continue;
         if (fogTest && d2 > 14400 && !fogOK(s.xz[i * 2], s.mats[i * 16 + 13], s.xz[i * 2 + 1])) continue;
         if (d2 < near2 || !s.far) {
           nearM.set(s.mats.subarray(i * 16, i * 16 + 16), a * 16);

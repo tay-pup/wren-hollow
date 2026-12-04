@@ -8,15 +8,13 @@ First-person episodic story horror game for the browser. three.js r170 (vendored
 - In the browser console, `window.wren` is the Game. F3 toggles the performance overlay.
 - `node --check <file>` is the quick syntax check; there's no test suite yet.
 
-## Open request from the owner (read this)
-@docs/notes/OPENING_REWRITE.md
-
 ## Where things are
 - **`HANDOFF.md`: where the last session stopped and what's next. Read it first, every session.**
 - `ROADMAP.md`: the production plan, open decisions (D1–D6) and the doc index.
 - `docs/casting/CASTING.md`: voice roles, actor slots, recording advice for the owner's gear.
 - `docs/story/`: BIBLE.md, the opening and episodes E1–E6. `docs/world/TOWN.md` is the map. `docs/characters/`: CAST and CHARACTER_TECH.
-- `docs/systems/`: DIALOGUE and VOICE. `docs/audio/SOUND.md`. `docs/engine/ENGINE.md` (§6 is Graphics v2). `docs/concept/index.html`.
+- `docs/systems/`: DIALOGUE and VOICE. `docs/audio/SOUND.md`. `docs/engine/ENGINE.md` (§6 is Graphics v2, §7 is Engine v3). `docs/concept/index.html`.
+- `docs/art/REFERENCES.md`: reference notes (links only, no copied images) and the 3D model license ledger.
 - Code: `src/core` (loop, settings, registry), `src/render` (renderer, shaders, lights, FarLights),
   `src/world` (quadtree Terrain, World, regions, builders), `src/entities`, `src/tools`, `src/story`
   (quests, Director, Wilderness), `src/content` (data plus `manifest.js`; new content registers here).

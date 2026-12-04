@@ -59,6 +59,7 @@ different enough and the characters never talk to each other.
 | Mari Delgado | `mari` | F | Small | E2 | (See CAST.md §4.) | |
 | Sofi Delgado | `sofi` | F (child) | Tiny | E2 | **Child actor**, with consent. | |
 | Marv Kettering (58) | `marv` | M | Small | E2 (CB) | 50s, gravelly, a big laugh, CB-radio talk. | |
+| Ruth Halvorsen (81) | `ruth` | F | Tiny (3 lines) | E1 S11 | Old, dry, unafraid of Morgan and very afraid of the street. Through a door chain. | |
 | Gary Lindqvist (KWRN) | `kwrn` | M | Small | E1, E4 radio | A warm small-town night DJ. | |
 | State police dispatch | `osp` | any | Tiny | E4 | Flat, procedural. | |
 

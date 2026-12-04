@@ -342,9 +342,9 @@ and the `55.0` gain in `directLight`, the beam gain `7.5` in `atmosphere.js`,
 
 ---
 
-## 7. Engine v3: the plan (not started)
+## 7. Engine v3 (in progress: V1 done)
 
-*Requested by the owner on 2026-12-04, planned the same day and not started yet.*
+*Requested by the owner on 2026-12-04. V1 (shadows) built the same day; results in §7.3.*
 The goal is **a genuine engine to build every episode on**, aiming at Unreal 5
 *feel* in the browser. Owner's words: "deepen the lighting and physics engine… a
 system for building faces with the characters, clothes, accessories, shadows,
@@ -390,3 +390,55 @@ target on the reference machine and stay playable on the Chromebook tier.
 v3 replaces the narrower "Shadows" and "Characters v2" rows of ROADMAP P2 and
 sits between P1 and P2 as **P1.5**. P1's exit (D1–D3 decided, E1 script locked,
 cast assigned) can run in parallel, because it's writing and casting, not code.
+
+### 7.3 V1 results: shadows (done 2026-12-04)
+**Design.** One shadow **atlas** (`render/ShadowAtlas.js`): a square grid of
+tiles in a single depth texture with hardware compare, sampled through
+`sampler2DShadow` (free 2×2 PCF per tap) plus a rotated 16-tap Poisson disk
+(`shadowAt()` in `shaders/common.js`, behind `#define LAMP_SHADOWS`). Tiles:
+- **Lamps:** the N nearest shadow-worthy lamps (street, porch, lantern,
+  headlight) within 40 m get a spot-style tile aimed down their cone (omni lamps
+  get a wide downward frustum). Normal-offset bias scales with distance.
+- **Flashlight:** its own tile, fov 52°, 28 m.
+- **Moon:** one orthographic ±70 m tile, texel-snapped to stop shimmer,
+  re-rendered when the camera moves 4 m or every 0.5 s. Darkens moonlight to 25%,
+  never to black.
+
+**Keeping it cheap.** A lamp tile is **cached**: it re-renders only when it is
+new, when something with a rig (a person, the creature) or a car is inside its
+range, or on a slow trickle (0.4 s). Lamp and flashlight passes skip terrain and
+draw only the **near tree instances** (Vegetation writes instances within
+`SHADOW_DIST` = 35 m first and records `shadowCount`); far LOD batches are hidden.
+A lamp pass costs about 30–55k triangles (it was ~500k before culling), and a
+quiet street adds nothing on most frames. When shadows are off, a 4×4 dummy
+compare texture is bound so `sampler2DShadow` stays valid.
+
+| Tier | Lamp tiles | Tile res | Flashlight | Moon | Taps | Tiles updated / frame |
+|---|---|---|---|---|---|---|
+| Chromebook | 1 | 512 | no | no | 1 | 1 |
+| Low | 2 | 512 | no | no | 4 | 1 |
+| Medium | 4 | 1024 | yes | no | 6 | 2 |
+| High | 6 | 1024 | yes | yes | 10 | 3 |
+| Ultra | 8 | 1024 | yes | yes | 16 | 8 |
+
+Checked in the browser on Ultra and Chromebook (no GL errors; Chromebook title
+scene 73 draw calls, 284k triangles). `uDebugView = 1` (flat grey albedo)
+shows the shadows clearly. Real fps still needs measuring on real machines.
+
+**Deferred** (pick up later, in order of value): contact shadows near the
+camera, blob shadows under characters on Chromebook, cube (point-light) tiles,
+wire shadows (with V4), PCSS-style penumbra on Ultra.
+
+**Early slices of later steps** (built because the title screen needed them):
+- **V3:** wind gusts and a tip flutter in the world vertex shader, driven by
+  `uWindAmp` (each atmosphere profile's `wind`).
+- **V4:** wires sway between poles (`aSway` attribute in `buildWires`, swayed in
+  `createLineMaterial`).
+- **V6:** **snow cover** (`uSnow`, each profile's `snow`): per-surface amount
+  (ground and roofs full, asphalt light, siding none) times upward-facing, with
+  noise. The game is now snowy (the owner left snow to us).
+
+**Title screen v2** (`ui/TitleScreen.js`, `content/episodes.js`): a live,
+snowing Alder Street with camera glides between pages, a passing car whose
+headlights cast shadows, an episode page of VHS tapes, and VHS on-screen-display
+title cards before an episode. Notes on the references: `docs/art/REFERENCES.md` §2.

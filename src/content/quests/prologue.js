@@ -4,9 +4,10 @@ import { NPC } from '../../entities/NPC.js';
 import { SURF } from '../../render/GeometryBuilder.js';
 import { v3 } from '../../story/QuestSystem.js';
 
-// PROLOGUE — "Make Dinner" (docs/STORY.md, beat sheet).
-// Trash -> Walt -> blackout sweep -> Dot on the radio -> walk north in the dark
-// -> reset the breaker while something leans out -> lights come back.
+// Act II of Episode 1, "Make Dinner" (docs/story/E1_MAKE_DINNER.md S06–S11).
+// Trash -> Walt -> blackout sweep -> Dot on the radio asks for a welfare check
+// on Ruth Halvorsen (home oxygen, dead cordless phone) -> walk north in the dark
+// -> knock on her door while something leans out -> lights come back.
 
 const HOME_BLOCK_Z = -118; // Alder south of Birch Lane keeps power in the blackout
 
@@ -101,21 +102,10 @@ function buildRadio(b) {
   b.cylinder(0.14, 0.65, 0.04, 0.006, 0.004, 0.42, 4);
 }
 
-function buildBreaker(b) {
-  b.paint('#3a3128', SURF.planks, 0);
-  b.block(0, 0, 0.1, 0.14, 1.05, 0.14);
-  b.paint('#5b5f63', SURF.metal, 0);
-  b.block(0, 0.85, 0, 0.6, 0.8, 0.3);
-  b.paint('#8a1d14', SURF.metal, 0.12);
-  b.box(0.17, 1.25, -0.18, 0.06, 0.26, 0.06);
-  b.paint('#ffa040', SURF.plain, 3);
-  b.box(-0.17, 1.5, -0.152, 0.05, 0.05, 0.006);
-  b.paint('#d8d4c8', SURF.plain, 0.05);
-  b.box(-0.05, 1.05, -0.152, 0.3, 0.16, 0.004); // warning label
-}
-
 // ---------------------------------------------------------------------------
 const DOT = 'Dot (radio)';
+const RUTH = 'Ruth (through the door)';
+const MORGAN = 'Morgan';
 let hum = null;
 
 export function register(game) {
@@ -237,12 +227,19 @@ export function register(game) {
               e.setEnabled(false);
               gg.audio.play('obj.radio_squelch', { position: e.position });
               gg.dialogue.play([
-                { s: DOT, t: 'Alder Street, this is Dot at the co-op. Anybody on this channel?' },
-                { s: DOT, t: 'Morgan? Thank God. The whole Alder line just dropped off my board.' },
-                { s: DOT, t: "Breaker's tripped at the transformer, north end. Kit's stuck out on Route 9." },
-                { s: DOT, t: 'You know the reset. Red handle. Pull it down, push it back up.' },
-                { s: DOT, t: "Keep your light on. Stay on the road. And if somebody's standing out there..." },
-                { s: DOT, t: "...don't wave." },
+                { s: DOT, t: 'Alder Street, this is Dot at the Co-op. Anybody on this channel?', v: 'e1_radio_dot_001' },
+                { s: MORGAN, t: "Uh. Hi. This is Morgan. Pike. Walt's... inside.", v: 'e1_radio_mor_001' },
+                { s: DOT, t: 'Morgan? Thank God. The whole Alder line just dropped off my board.', v: 'e1_radio_dot_002' },
+                { s: DOT, t: "Hon, I need a favor. Ruth Halvorsen, top of Alder, last house before the barricade. She's on oxygen. The machine kind.", v: 'e1_radio_dot_003' },
+                { s: DOT, t: "Machine's off with the power, and her phone's one of those cordless ones. Dies right along with it. I can't raise her.", v: 'e1_radio_dot_009' },
+                { s: DOT, t: "Ray's stuck out on Route 9 with a tree across his truck. He's been on me every five minutes about his mom.", v: 'e1_radio_dot_010' },
+                { s: MORGAN, t: 'You want me to go up there? Now?', v: 'e1_radio_mor_002' },
+                { s: DOT, t: "She's got a backup tank by the bed. She just has to switch over, and she's eighty-one, hon. Knock. Make sure she's breathing. Then go home.", v: 'e1_radio_dot_004' },
+                { s: DOT, t: "I wouldn't ask. You know I wouldn't ask. Take Walt's handheld off the rail. Channel nine.", v: 'e1_radio_dot_005' },
+                { s: DOT, t: "Keep your light on. Stay on the road. And if somebody's standing out there...", v: 'e1_radio_dot_006' },
+                { s: DOT, t: "...don't wave.", v: 'e1_radio_dot_007' },
+                { s: MORGAN, t: "Don't— what? Dot? Dot!", v: 'e1_radio_mor_003' },
+                { s: DOT, t: '—God forgive—', v: 'e1_radio_dot_008' },
               ], { onDone: () => gg.bus.emit('radio:done') });
             },
           });
@@ -257,17 +254,17 @@ export function register(game) {
         on: 'radio:done',
       },
 
-      // 5 ── walk north in the dark ──────────────────────────────────────────
+      // 5 ── walk north in the dark to Ruth's ───────────────────────────────
       {
-        id: 'transformer',
-        objective: 'Reach the transformer at the north end of Alder Street',
+        id: 'welfare',
+        objective: 'Check on Ruth Halvorsen at the north end of Alder',
         checkpoint: (g) => {
           const p = v3(1.6, ground(g, 1.6, -104), -104);
           return { position: p, yaw: Math.PI };
         },
         start(g, q) {
           const scare = () => g.quests.after(12 + Math.random() * 10, () => {
-            if (g.quests.stepId('prologue') !== 'transformer') return;
+            if (g.quests.stepId('prologue') !== 'welfare') return;
             const e = lm(g);
             if (e && e.mode === 'dormant' && g.player.position.z > -100) e.peekFromCorner(16, 42);
             scare();
@@ -276,56 +273,107 @@ export function register(game) {
           q.vars.creep = q.vars.creep || false;
         },
         check(g, q) {
-          const P = g.player.position, T = g.world.landmarks.transformer;
+          const P = g.player.position, R = g.world.landmarks.ruth.porch;
           const e = lm(g);
           if (!q.vars.creep && P.z > 95 && e && e.mode === 'dormant') q.vars.creep = e.approachFromBehind(28);
-          return Math.hypot(P.x - T.x, P.z - T.z) < 14;
+          // Halfway: four slow knocks on a pole somewhere ahead (rule 4, taught).
+          if (!q.vars.poleKnocks && P.z > 40) {
+            q.vars.poleKnocks = true;
+            const T = g.world.landmarks.transformer;
+            for (let i = 0; i < 4; i++) g.quests.after(i * 1.1, () => g.audio.play('creature.knock_pole', { position: v3(T.x - 15, T.y + 2, T.z - 60) }));
+            g.quests.after(5.2, () => g.dialogue.say("...Somebody's knocking on a pole.", MORGAN, 3));
+          }
+          return Math.hypot(P.x - R.x, P.z - R.z) < 12;
         },
       },
 
-      // 6 ── reset the breaker while something leans out ──────────────────────
+      // 6 ── knock on Ruth's door while something leans out ─────────────────
       {
-        id: 'breaker',
-        objective: 'Reset the breaker',
+        id: 'door',
+        objective: "Knock on Ruth's door",
         checkpoint: (g) => {
-          const T = g.world.landmarks.transformer;
-          const p = v3(T.x - 6, ground(g, T.x - 6, T.z - 16), T.z - 16);
-          return { position: p, yaw: yawToward(p, T) };
+          const R = g.world.landmarks.ruth.porch;
+          const p = v3(R.x - 9, ground(g, R.x - 9, R.z - 6), R.z - 6);
+          return { position: p, yaw: yawToward(p, R) };
         },
-        start(g) {
+        start(g, q) {
+          const ruth = g.world.landmarks.ruth;
           const T = g.world.landmarks.transformer;
-          const bx = T.x - 3.2, bz = T.z - 3.4;
-          const box = new Interactable(g, {
-            id: 'breaker', position: v3(bx, ground(g, bx, bz), bz), prompt: 'Reset the breaker', height: 1.2, range: 2.2,
-            build: buildBreaker,
+          const door = ruth.door.clone();
+          q.vars.lit = 0;
+          const knock = new Interactable(g, {
+            id: 'ruth_door', position: door, prompt: 'Knock', height: 1.3, range: 2.4,
             onInteract: (gg, e) => {
               e.setEnabled(false);
-              gg.player.frozen = true;
-              gg.player.shake = 0.35;
-              gg.audio.play('obj.breaker_reset', { position: e.position });
-              gg.quests.after(1.3, () => { gg.player.frozen = false; gg.bus.emit('breaker:done'); });
+              for (let i = 0; i < 3; i++) gg.quests.after(i * 0.42, () => gg.audio.play('door.ext_wood.knock', { position: door }));
+              gg.quests.after(1.4, () => gg.dialogue.say("Mrs. Halvorsen? It's Morgan Pike. Dot sent me.", MORGAN, 3.5));
+              // No answer. Then the pole answers: four knocks, and it leans out.
+              const pole = v3(T.x + 3.6, T.y + 1.6, T.z + 4.2);
+              for (let i = 0; i < 4; i++) gg.quests.after(5.5 + i * 1.15, () => gg.audio.play('creature.knock_pole', { position: pole }));
+              gg.quests.after(10.4, () => {
+                const m = lm(gg);
+                if (!m) return;
+                if (m.mode !== 'dormant') m.hide(0);
+                m.appearAt(v3(T.x + 3.6, 0, T.z + 4.2), 'peek', { lean: 1, leanSide: 1, hold: true });
+                q.vars.leaning = true;
+                gg.quests.after(1.2, () => gg.dialogue.say('Nope. No. No no no.', MORGAN, 3));
+              });
             },
           });
-          g.entities.add(box);
-          g.quests.after(1.5, () => {
-            const e = lm(g);
-            if (!e) return;
-            if (e.mode !== 'dormant') e.hide(0);
-            e.appearAt(v3(T.x + 3.6, 0, T.z + 4.2), 'peek', { lean: 1, leanSide: 1 });
+          g.entities.add(knock);
+        },
+        // Hold the light on it for ~6 s (or 14 s pass): the chain rattles and Ruth answers.
+        check(g, q) {
+          if (!q.vars.leaning || q.vars.answered) { q.vars.last = g.time; return false; }
+          const dt = Math.min(0.1, g.time - (q.vars.last ?? g.time));
+          q.vars.last = g.time;
+          const m = lm(g);
+          if (m?.beamed) q.vars.lit += dt;
+          q.vars.wait = (q.vars.wait || 0) + dt;
+          if (q.vars.lit > 6 || q.vars.wait > 14) { q.vars.answered = true; return true; }
+          return false;
+        },
+        finish(g) {
+          const ruth = g.world.landmarks.ruth;
+          const T = g.world.landmarks.transformer;
+          g.audio.play('lock.chain_slide', { position: ruth.door });
+          const lantern = g.lights.addLamp({
+            position: ruth.door.clone().addScaledVector(ruth.forward, 0.25).setY(ruth.door.y + 0.9),
+            color: '#ffc890', intensity: 1.2, range: 4, outer: null, cone: false, halo: 0.3, kind: 'lantern',
+          });
+          g.dialogue.play([
+            { s: RUTH, t: "I heard you the first time. I'm on the tank. I'm not deaf, I'm slow.", v: 'e1_ruth_ruth_001' },
+            { s: RUTH, t: "You shouldn't be out in it. Not this week.", v: 'e1_ruth_ruth_002' },
+          ], {
+            onDone: () => {
+              lm(g)?.hide(60);
+              g.audio.play('obj.power_up', { volume: 0.9 });
+              powerUp(g, T);
+              g.quests.after(1.2, () => setWindows(g, 0.5));
+              g.quests.after(3.0, () => setWindows(g, 0));
+              setTownAtmosphere(g, 'alder_fog');
+              g.audio.play('obj.transformer_hum', { position: T.clone().setY(T.y + 2), loop: true, volume: 0.6 }).then((h) => { hum = h; });
+              g.quests.after(2.5, () => g.dialogue.play([
+                { s: RUTH, t: "There. Go on home, Morgan. Straight home. Don't you stop for anybody.", v: 'e1_ruth_ruth_003' },
+                { s: MORGAN, t: "Okay. Okay. I'm going home now.", v: 'e1_ruth_mor_003' },
+                { s: 'Dot (handheld)', t: "Alder's back on my board. Is Ruth all right?", v: 'e1_ruth_dot_001' },
+                { s: MORGAN, t: "She's on the tank. She's fine. She's... fine.", v: 'e1_ruth_mor_004' },
+                { s: 'Dot (handheld)', t: 'Good. Good boy. Go home, Morgan. Lock up.', v: 'e1_ruth_dot_002' },
+              ], { onDone: () => g.bus.emit('door:done') }));
+              g.quests.after(3.6, () => { lantern.pending = { at: g.lights.time, on: false }; g.audio.play('lock.chain_slide', { position: ruth.door }); });
+            },
           });
         },
-        on: 'breaker:done',
+      },
+
+      // 7 ── the lights come back; Ruth and Dot send Morgan home ───────────────
+      {
+        id: 'lights',
+        objective: null,
+        on: 'door:done',
         finish(g) {
-          const T = g.world.landmarks.transformer;
-          lm(g)?.hide(60);
-          g.audio.play('obj.power_up', { volume: 0.9 });
-          powerUp(g, T);
-          g.quests.after(1.2, () => setWindows(g, 0.5));
-          g.quests.after(3.0, () => setWindows(g, 0));
-          setTownAtmosphere(g, 'alder_fog');
-          g.audio.play('obj.transformer_hum', { position: T.clone().setY(T.y + 2), loop: true, volume: 0.6 }).then((h) => { hum = h; });
           g.setFlag('prologue_done');
-          g.quests.after(3.5, () => g.hud.chapter('Chapter One', 'All Hands', 6));
+          g.quests.after(1.5, () => g.hud.chapter('Act Three', 'The House', 6));
         },
       },
     ],

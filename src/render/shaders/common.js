@@ -26,6 +26,7 @@ float fbm3(vec2 p) {
 
 // Light uniforms shared (by reference) between every material that is lit.
 export const MAX_LAMPS = 24;
+export const MAX_SHADOWS = 10; // 8 lamp tiles + flashlight + moon (render/ShadowAtlas.js)
 export const LIGHT_PARS = /* glsl */ `
 #define MAX_LAMPS ${MAX_LAMPS}
 uniform int uLampCount;
@@ -42,6 +43,54 @@ uniform vec3 uFlashCol;             // filament color (warms as the cells drain)
 uniform vec2 uFlashCone;            // cos(spill half-angle), cos(hotspot half-angle)
 uniform vec4 uFlashBounce;          // xyz where the beam lands, w = bounced power (0 = beam hits nothing)
 uniform float uTime;
+
+#ifdef LAMP_SHADOWS
+// Engine v3 V1: shadow atlas (render/ShadowAtlas.js). Needs NOISE (hash12).
+#define MAX_SHADOWS ${MAX_SHADOWS}
+#ifndef SHADOW_TAPS
+#define SHADOW_TAPS 4
+#endif
+uniform sampler2DShadow uShadowMap;
+uniform mat4 uShadowMat[MAX_SHADOWS];
+uniform vec4 uShadowRect[MAX_SHADOWS];   // atlas tile: offset.xy, size.zw (uv)
+uniform vec4 uShadowBias[MAX_SHADOWS];   // x normal offset per meter of distance, y depth bias, z constant normal offset (m)
+uniform float uLampShadow[MAX_LAMPS];    // packed lamp -> tile (-1 = none)
+uniform float uFlashShadow;
+uniform float uMoonShadow;
+uniform vec2 uShadowTexel;
+
+const vec2 SHADOW_DISK[16] = vec2[](
+  vec2(-0.613, 0.354), vec2(0.170, -0.854), vec2(0.722, 0.553), vec2(-0.244, -0.290),
+  vec2(0.432, -0.172), vec2(-0.888, -0.321), vec2(-0.068, 0.811), vec2(0.949, -0.141),
+  vec2(-0.452, -0.789), vec2(0.311, 0.351), vec2(-0.272, 0.501), vec2(0.586, -0.642),
+  vec2(-0.938, 0.207), vec2(0.081, -0.341), vec2(0.636, 0.142), vec2(-0.538, -0.049)
+);
+
+// 1 = lit, 0 = in shadow. d is the distance from the light (for the normal offset).
+float shadowAt(int s, vec3 P, vec3 N, float d) {
+  vec4 b = uShadowBias[s];
+  vec4 c = uShadowMat[s] * vec4(P + N * (b.x * d + b.z), 1.0);
+  if (c.w <= 0.0) return 1.0;
+  vec3 q = c.xyz / c.w;
+  if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0 || q.z >= 1.0) return 1.0;
+  vec4 r = uShadowRect[s];
+  vec2 lo = r.xy + uShadowTexel * 1.5, hi = r.xy + r.zw - uShadowTexel * 1.5;
+  vec2 uv = r.xy + q.xy * r.zw;
+  float z = q.z - b.y;
+#if SHADOW_TAPS <= 1
+  return texture(uShadowMap, vec3(clamp(uv, lo, hi), z));
+#else
+  float a = hash12(gl_FragCoord.xy) * 6.2832;
+  mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+  vec2 rad = uShadowTexel * (1.0 + 0.12 * float(SHADOW_TAPS));
+  float sum = 0.0;
+  for (int i = 0; i < SHADOW_TAPS; i++) {
+    sum += texture(uShadowMap, vec3(clamp(uv + rot * SHADOW_DISK[i] * rad, lo, hi), z));
+  }
+  return sum / float(SHADOW_TAPS);
+#endif
+}
+#endif
 
 float lampAtten(float d, float range) {
   float x = d / range;
@@ -81,7 +130,11 @@ float flashIrradiance(vec3 P, vec3 N, out vec3 L) {
 
 vec3 directLight(vec3 P, vec3 N) {
   vec3 sum = mix(uGroundAmb, uSkyAmb, N.y * 0.5 + 0.5);
-  sum += uMoonCol * max((dot(N, uMoonDir) + 0.25) / 1.25, 0.0);
+  float moon = max((dot(N, uMoonDir) + 0.25) / 1.25, 0.0);
+#ifdef LAMP_SHADOWS
+  if (uMoonShadow >= 0.0 && moon > 0.0) moon *= mix(0.25, 1.0, shadowAt(int(uMoonShadow), P, N, 0.0));
+#endif
+  sum += uMoonCol * moon;
   for (int i = 0; i < MAX_LAMPS; i++) {
     if (i >= uLampCount) break;
     vec3 Lv = uLampPos[i].xyz - P;
@@ -89,11 +142,19 @@ vec3 directLight(vec3 P, vec3 N) {
     if (d > uLampPos[i].w) continue;
     vec3 L = Lv / d;
     float ndl = max((dot(N, L) + 0.2) / 1.2, 0.0);
-    sum += uLampCol[i].rgb * ndl * lampAtten(d, uLampPos[i].w) * spotFactor(L, uLampDir[i], uLampCol[i].w);
+    float lit = ndl * lampAtten(d, uLampPos[i].w) * spotFactor(L, uLampDir[i], uLampCol[i].w);
+#ifdef LAMP_SHADOWS
+    if (uLampShadow[i] >= 0.0 && lit > 0.0) lit *= shadowAt(int(uLampShadow[i]), P, N, d);
+#endif
+    sum += uLampCol[i].rgb * lit;
   }
   if (uFlashPos.w > 0.0) {
     vec3 L;
-    sum += uFlashCol * (uFlashPos.w * 120.0 * flashIrradiance(P, N, L));
+    float fl = flashIrradiance(P, N, L);
+#ifdef LAMP_SHADOWS
+    if (uFlashShadow >= 0.0 && fl > 0.0) fl *= shadowAt(int(uFlashShadow), P, N, distance(P, uFlashPos.xyz));
+#endif
+    sum += uFlashCol * (uFlashPos.w * 120.0 * fl);
     // Light bounced off whatever the beam is hitting: a soft fill around the
     // spot that matters most indoors and against nearby walls.
     if (uFlashBounce.w > 0.0) {

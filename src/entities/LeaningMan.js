@@ -37,7 +37,10 @@ export class LeaningMan extends Entity {
   }
 
   // ---- scripting API --------------------------------------------------------
-  appearAt(pos, mode = 'watch', { lean = 0, leanSide = 1 } = {}) {
+  // hold: a scripted appearance that stays put while watched (rule 2) instead of
+  // slipping away when lit; the script hides it.
+  appearAt(pos, mode = 'watch', { lean = 0, leanSide = 1, hold = false } = {}) {
+    this.hold = hold;
     this.position.copy(pos);
     this.position.y = this.game.world.heightAt(pos.x, pos.z);
     this.object.visible = true;
@@ -53,6 +56,7 @@ export class LeaningMan extends Entity {
     this.object.visible = false;
     this.anim.lean = 0;
     this.anim.reach = 0;
+    this.hold = false;
     this.setMode('dormant');
     this.cooldown = cooldown;
     this.owner = null;
@@ -164,6 +168,7 @@ export class LeaningMan extends Entity {
 
     if (this.mode === 'watch' || this.mode === 'peek') {
       this.faceTarget(g.player.position);
+      if (this.hold) return;
       if (this.beamed && this.mode === 'peek') this.anim.lean = 0;
       const spooked = this.seenTime > (this.mode === 'peek' ? 1.2 : 2.2) || this.distance < 11 || this.litTime > 0.4;
       if (spooked && this.unseenTime > 0.25) this.hide(this.hunting ? 30 : 0);

@@ -18,6 +18,9 @@
 
     "obj.trash_bag_pickup": { "files": ["sfx/objects/trash_bag_pickup.ogg"], "volume": 0.7 },
     "obj.trash_can_lid":    { "files": ["sfx/objects/trash_can_lid.ogg"], "volume": 0.8, "refDistance": 4 },
+    "door.ext_wood.knock": { "files": ["sfx/doors/ext_wood_knock_01.ogg", "sfx/doors/ext_wood_knock_02.ogg", "sfx/doors/ext_wood_knock_03.ogg"], "volume": 0.8, "pitch": [0.95, 1.05], "refDistance": 3 },
+    "lock.chain_slide":    { "files": ["sfx/doors/chain_slide_01.ogg"], "volume": 0.7, "refDistance": 3 },
+    "creature.knock_pole": { "files": ["sfx/creatures/leaning/knock_pole_01.ogg", "sfx/creatures/leaning/knock_pole_02.ogg", "sfx/creatures/leaning/knock_pole_03.ogg"], "volume": 0.9, "pitch": [0.97, 1.03], "refDistance": 6 },
     "obj.breaker_reset":    { "files": ["sfx/objects/breaker_reset.ogg"], "volume": 1.0, "refDistance": 6 },
     "obj.transformer_hum":  { "files": ["sfx/objects/transformer_hum_loop.ogg"], "loop": true, "volume": 0.6, "refDistance": 3 },
     "obj.lamp_buzz":        { "files": ["sfx/objects/sodium_lamp_buzz_loop.ogg"], "loop": true, "volume": 0.3, "refDistance": 2 },

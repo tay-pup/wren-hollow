@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LightManager } from './LightManager.js';
 import { Atmosphere } from './Atmosphere.js';
+import { ShadowAtlas } from './ShadowAtlas.js';
 import { FULLSCREEN_VERT, ATMOSPHERE_FRAG } from './shaders/atmosphere.js';
 import { DOWNSAMPLE_FRAG, UPSAMPLE_FRAG, COMPOSITE_FRAG } from './shaders/post.js';
 
@@ -127,6 +128,7 @@ export class Renderer {
     });
 
     this.atmosphere = new Atmosphere(this);
+    this.shadows = new ShadowAtlas(this);
     this.post = this.compMat.uniforms; // gameplay pokes uFade/uHurt/uDistort here
     this.stats = { calls: 0, triangles: 0, cpuMs: 0 };
     this.frame = 0;
@@ -225,6 +227,7 @@ export class Renderer {
     this.atmosphere.update(dt);
     cam.updateMatrixWorld();
     this.lights.update(dt, cam);
+    this.shadows.update(dt);
 
     // 1. Opaque scene.
     gl.setRenderTarget(this.sceneRT);

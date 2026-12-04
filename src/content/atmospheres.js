@@ -24,6 +24,7 @@ export const PROFILES = {
     weather: 'rain',
     weatherAmount: 0.25,
     wind: 0.35,
+    snow: 0.9,
   },
   // Deep woods: colder, darker, heavier ground fog.
   woods_night: {
@@ -46,6 +47,7 @@ export const PROFILES = {
     bloom: 0.5,
     weather: 'none',
     wind: 0.6,
+    snow: 0.75,
   },
   // Mountain road: snowfall, blue-grey haze.
   snow_night: {
@@ -69,6 +71,7 @@ export const PROFILES = {
     weather: 'snow',
     weatherAmount: 0.8,
     wind: 0.8,
+    snow: 1,
   },
   // Storm: heavy rain, flat grey-green fog.
   rain: {
@@ -90,6 +93,7 @@ export const PROFILES = {
     weather: 'rain',
     weatherAmount: 1,
     wind: 0.9,
+    snow: 0.5,
   },
   // Under the highway overpass: saturated violet haze.
   underpass_violet: {
@@ -134,7 +138,35 @@ export const PROFILES = {
     weather: 'rain',
     weatherAmount: 0.35,
     wind: 0.45,
+    snow: 0.9,
   },
+};
+
+// Title screen: the same street a cold, clear hour later, snowing lightly.
+// Bluer and thinner than gameplay fog so the houses read as shapes.
+PROFILES.title_snow = {
+  fogColor: '#27304a',
+  fogDensity: 0.017,
+  fogHeightFalloff: 0.03,
+  haze: 0.0006,
+  scatter: 0.45,
+  skyTop: '#04060d',
+  skyHorizon: '#2a3550',
+  cloudColor: '#1c2335',
+  clouds: 0.8,
+  stars: 0,
+  moonColor: '#3a4566',
+  skyAmbient: '#2c3654',
+  groundAmbient: '#161a24',
+  exposure: 1.6,
+  saturation: 0.85,
+  shadowTint: [0.01, 0.014, 0.03],
+  highTint: [1.06, 0.98, 0.9],
+  bloom: 0.6,
+  weather: 'snow',
+  weatherAmount: 0.55,
+  wind: 0.55,
+  snow: 1,
 };
 
 export function register(game) {
@@ -145,6 +177,6 @@ export function register(game) {
   }
   // Outside any zone (fields, ridge roads) we fall back to the woods look.
   game.world.defaultAtmosphere = 'woods_night';
-  game.world.titleAtmosphere = 'alder_fog';
+  game.world.titleAtmosphere = 'title_snow';
   atm.snap('alder_fog');
 }

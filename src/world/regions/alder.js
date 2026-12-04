@@ -177,11 +177,30 @@ export function buildAlder(world, ctx) {
     .reduce((best, h) => (!best || Math.abs(h.v - v) < Math.abs(best.v - v) ? h : best), null);
   const home = nearest('alder', 1, -180);
   const walt = nearest('alder', -1, -172);
+  // The Pike porch light is always on (E1 starts on that porch; the title looks at it).
+  if (!home.porchLamp) {
+    const fwdH = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), home.rot);
+    home.porchLamp = ctx.lights.addLamp({
+      position: home.door.clone().addScaledVector(fwdH, -0.4).addScaledVector(new THREE.Vector3(fwdH.z, 0, -fwdH.x), 0.85).setY(home.porchBox.top + 2.05),
+      color: '#ffb46e', intensity: 3.2, range: 8, outer: null, cone: false, halo: 0.45, kind: 'porch', group: 'alder:0',
+    });
+  }
   world.landmarks.home = home;
   world.landmarks.walt = walt;
   world.spawnPoint.set(home.porch.x, home.porchBox.top, home.porch.z);
   const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), home.rot);
   world.spawnYaw = Math.atan2(-fwd.x, -fwd.z);
+
+  // Ruth Halvorsen's: the last house on the east side before the barricade (E1 S11).
+  const ruth = nearest('alder', 1, 190);
+  ruth.forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), ruth.rot);
+  if (!ruth.porchLamp) {
+    ruth.porchLamp = ctx.lights.addLamp({
+      position: ruth.door.clone().addScaledVector(ruth.forward, -0.4).setY(ruth.porchBox.top + 2.05),
+      color: '#ffb46e', intensity: 3.2, range: 8, outer: null, cone: false, halo: 0.45, kind: 'porch', group: 'alder:2',
+    });
+  }
+  world.landmarks.ruth = ruth;
 
   const tx = 10, tz = 198;
   buildTransformer(world.cell(tx, tz), { x: tx, y: world.heightAt(tx, tz), z: tz, rot: -Math.PI / 2 }, ctx);

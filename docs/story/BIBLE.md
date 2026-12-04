@@ -138,7 +138,7 @@ too much, and he keeps Polaroids.
 
 | # | Title | Protagonist | When | Where | Human threat | What's revealed |
 |---|---|---|---|---|---|---|
-| 1 | **Make Dinner** | Morgan Pike, 17 | Thu Dec 19, 5:40 pm–11:30 pm | The Pike house, Alder Street, the substation | Carl Voss, "the meter reader" | Something is watching the house. The rules, hinted ("don't wave") |
+| 1 | **Make Dinner** | Morgan Pike, 17 | Thu Dec 19, 5:40 pm–11:30 pm | The Pike house, Alder Street, Ruth Halvorsen's porch | Carl Voss, "the meter reader" | Something is watching the house. The rules, hinted ("don't wave") |
 | 2 | **Graveyard Shift** | Rosa Imbert, 19 | Fri Dec 20, 9 pm–5 am | Rimrock Mini Mart under the SR-9 overpass | Carl Voss inside the store; Gene buying up every battery | The Lamplighters exist and are preparing the Pike house |
 | 3 | **Tape 14** | Kit Halvorsen, 16 | Sat Dec 21, 2:30 pm–dusk | Cutter's Dam powerhouse and tunnels | Gene Abernathy and his dog | The creature is real (on tape); the Ledger Wall; the Pike hat hook |
 | 4 | **Dispatch** | June Ferris, 20 | Sat Dec 21, 8 pm–1:30 am | Co-op dispatch office, Main Street | Sorensen's visit; Carl breaks in | The whole Bargain: the Line Book, Dot's letter, Feeder 3B |

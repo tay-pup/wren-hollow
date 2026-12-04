@@ -6,11 +6,11 @@
 |---|---|
 | **Protagonist** | Morgan Pike, 17 (voiced; thinks out loud) |
 | **When** | Thursday, December 19, 1996, 5:40 pm – 11:30 pm |
-| **Where** | The Pike house (412 Alder St), Alder Street, the north-end transformer |
+| **Where** | The Pike house (412 Alder St), Alder Street, Ruth Halvorsen's porch at the north end |
 | **Runtime** | ~70 min (Act I 25 · Act II 20 · Act III 25) |
 | **Human threat** | Carl Voss, the "meter reader" |
 | **Creature stage** | Rumor → glimpse. It is never seen clearly. |
-| **Real scares** | 5: the hat under the lamp, the breaker lean, the Caller's cut word, the basement knocks, the hand in the truck |
+| **Real scares** | 5: the hat under the lamp, the lean at Ruth's door, the Caller's cut word, the basement knocks, the hand in the truck |
 | **Voice lines** | ~250 recorded, plus Caller splices (no new recording) |
 | **Story State set** | `listened_to_abel`, `answered_caller`, `meter_reader_inside`, `waved_at_walt`, ★`dads_notebook` |
 
@@ -27,6 +27,7 @@ Format and tools: [DIALOGUE.md](../systems/DIALOGUE.md),
 | `abel` | Abel Pike, 80 | Grandpa. Dementia; drifts between 1996, 1974 and 1957. |
 | `walt` | Walt Hesketh, 74 | Neighbor across the street |
 | `dot` | Dot Ferris, 66 | On the CB radio. Processed. |
+| `ruth` | Ruth Halvorsen, 81 | Ray's mother. Three lines through a chained door. Extras pool. |
 | `carl` | Carl Voss, 46 | "Co-op meter reader" |
 | `dan` | Daniel Pike | One line: the answering machine greeting. Dead 13 months. |
 | `kwrn` | Gary Lindqvist, KWRN AM 1340 | Kitchen radio announcer (an extras-pool voice) |
@@ -344,9 +345,18 @@ move. **Real scare #1.**
 
 *(The lamp flickers and dies. When it comes back he's gone. Radio squelch.)*
 
-### S09 · The radio (7:34 pm) — 🔧 "Kit's" → "Ray's"
+### S09 · The radio (7:34 pm)
 **Objective:** *Answer the radio on Walt's porch*
 *(Walt has gone inside "for the lantern." In E5 we learn he went in to phone Sorensen.)*
+
+**Why Morgan goes out (rewritten 2026-12-04).** Nobody asks a teenager to fix
+the grid. Dot asks for what a real dispatcher asks a neighbor for in an outage:
+a **welfare check**. Co-ops keep a medical-priority list of members on home
+oxygen; when a feeder drops, the dispatcher calls each one. **Ruth Halvorsen**
+(81, Ray's mother, 790 Alder, the last house before the barricade) is on that
+list. Her phone is a **cordless**, and in 1996 a cordless phone dies with the
+power, so Dot can't raise her. Ray, her son, is stuck on Route 9. Morgan is the
+closest pair of legs.
 
 `[e1_radio_dot_001]` **DOT:** Alder Street, this is Dot at the Co-op. Anybody on this channel?
 
@@ -354,13 +364,17 @@ move. **Real scare #1.**
 
 `[e1_radio_dot_002]` **DOT:** Morgan? Thank God. The whole Alder line just dropped off my board.
 
-`[e1_radio_dot_003]` **DOT:** Breaker's tripped at the transformer, north end. Ray's stuck out on Route 9 with a tree on his truck.
+`[e1_radio_dot_003]` **DOT:** Hon, I need a favor. Ruth Halvorsen, top of Alder, last house before the barricade. She's on oxygen. The machine kind.
 
-`[e1_radio_mor_002]` **MORGAN:** You want *me* to—?
+`[e1_radio_dot_009]` **DOT:** Machine's off with the power, and her phone's one of those cordless ones. Dies right along with it. I can't raise her.
 
-`[e1_radio_dot_004]` **DOT:** You know the reset, hon. Your dad showed you a hundred times. Red handle. Pull it down, push it back up.
+`[e1_radio_dot_010]` **DOT:** Ray's stuck out on Route 9 with a tree across his truck. He's been on me every five minutes about his mom.
 
-`[e1_radio_dot_005]` **DOT:** I wouldn't ask. You know I wouldn't ask. But that line can't stay down. Not this week.
+`[e1_radio_mor_002]` **MORGAN:** You want me to go *up there*? Now?
+
+`[e1_radio_dot_004]` **DOT:** She's got a backup tank by the bed. She just has to switch over, and she's eighty-one, hon. Knock. Make sure she's breathing. Then go home.
+
+`[e1_radio_dot_005]` **DOT:** I wouldn't ask. You know I wouldn't ask. Take Walt's handheld off the rail. Channel nine.
 
 `[e1_radio_dot_006]` **DOT:** Keep your light on. Stay on the road. And if somebody's standing out there...
 
@@ -370,38 +384,72 @@ move. **Real scare #1.**
 
 `[e1_radio_dot_008]` **DOT:** *(static; a fragment)* —God forgive— *(squelch out)*
 
+→ Morgan takes **Walt's handheld CB** (clipped to his jacket for the rest of
+Act II; `tool.cb_handheld.*` sounds). Retired IDs: the old breaker-reset text of
+`e1_radio_dot_003`/`_004`/`_005` and `e1_radio_mor_002` is replaced above.
+Nothing has been recorded yet, so the IDs are reused.
+
 ### S10 · North on Alder (7:40 pm)
-**Objective:** *Reach the transformer at the north end of Alder Street*
-Existing `transformer` step: peeks from corners, approach from behind. Add these thoughts:
+**Objective:** *Check on Ruth Halvorsen at the north end of Alder*
+Existing walk (now the `welfare` step): peeks from corners, approach from behind. Thoughts:
 
 `[e1_north_mor_001]` **MORGAN:** *Don't wave. Who waves at people in a blackout?*
 
 `[e1_north_mor_002]` *(after the first peek)* **MORGAN:** *Okay. Okay, that was a tree. That was a tree.*
 
-`[e1_north_mor_003]` *(passing the barricade)* **MORGAN:** *Dad used to bring me up here. Sit in the truck with a cocoa while he climbed.*
+`[e1_north_mor_003]` *(passing the singing transformer pole)* **MORGAN:** *Dad used to bring me up here. Sit in the truck with a cocoa while he climbed.*
 
-`[e1_north_mor_004]` *(if the player turns back toward home)* **MORGAN:** *No. Get the lights on. Then home.*
+`[e1_north_mor_004]` *(if the player turns back toward home)* **MORGAN:** *No. She's eighty-one. Knock, then home.*
 
-**Knock beat** (new): at the halfway lamp, four slow knocks on a wooden utility
-pole somewhere ahead in the dark. *Tok. Tok. Tok. Tok.* That's rule 4 being taught.
+**Knock beat:** at the halfway lamp, four slow knocks on a wooden utility pole
+somewhere ahead in the dark. *Tok. Tok. Tok. Tok.* That's rule 4 being taught.
 
 `[e1_north_mor_005]` **MORGAN:** *...Somebody's knocking on a pole.*
 
-### S11 · The breaker (8:05 pm)
-**Objective:** *Reset the breaker*
-Existing `breaker` step: it leans out from behind the transformer pole, half
-lit by the flashlight. **Real scare #2.** The game gives no instruction, but if
-the player keeps the light on it, it stays perfectly still (rule 2).
+### S11 · Ruth's door (8:05 pm)
+**Objective:** *Knock on Ruth's door*
+Ruth's house is dark except for a weak **battery lantern** moving behind the
+front curtains. The transformer pole stands at the edge of her yard, 6 m from
+the porch.
 
-`[e1_breaker_mor_001]` *(seeing it)* **MORGAN:** *(barely breathing)* Nope. No. No no no.
+The player knocks (three knocks, the player's own rhythm). **No answer.** Then,
+from the dark beside the porch, **four knocks answer on the pole.** It leans out
+from behind the transformer pole, half lit by the flashlight. **Real scare #2.**
+The game gives no instruction, but while the player keeps the light on it, it
+stays perfectly still (rule 2).
 
-`[e1_breaker_mor_002]` *(pulling the handle)* **MORGAN:** Come on, come on—
+`[e1_ruth_mor_001]` *(knocking)* **MORGAN:** Mrs. Halvorsen? It's Morgan Pike. Dot sent me.
 
-*(The lights come back, rolling down Alder pole by pole. It's gone.)*
+`[e1_ruth_mor_002]` *(seeing it)* **MORGAN:** *(barely breathing)* Nope. No. No no no.
 
-`[e1_breaker_mor_003]` **MORGAN:** *(shaky laugh)* Okay. Okay. I'm going home now.
+After about 6 seconds of holding the light on it, the chain rattles and the
+door opens a hand's width. **Ruth** speaks through the gap: a nasal cannula,
+a hand-knit cardigan, the lantern held low. She never looks at the pole.
 
-`[e1_breaker_dot_001]` *(on the handheld CB clipped to the transformer box)* **DOT:** Alder's back on my board. *(exhale)* Good. Good boy. Go home, Morgan. Lock up.
+> **Build note (2026-12-04):** until the interiors and character kit exist, the
+> door stays shut in the game: Ruth's lines play through the door, the chain
+> sound and her lantern light do the work. Swap in the real door gap and Ruth's
+> model in P3.
+
+`[e1_ruth_ruth_001]` **RUTH:** I heard you the first time. I'm on the tank. I'm not deaf, I'm slow.
+
+`[e1_ruth_ruth_002]` **RUTH:** *(she looks past Morgan, at the street, not at the pole)* You shouldn't be out in it. Not this week.
+
+*(The lights come back, rolling down Alder pole by pole from the north end. The
+porch light above Morgan blazes on. It's gone. Ruth's concentrator hums back to
+life inside.)*
+
+`[e1_ruth_ruth_003]` **RUTH:** There. Go on home, Morgan. Straight home. Don't you stop for anybody.
+
+*(The door shuts. The chain goes back on.)*
+
+`[e1_ruth_mor_003]` **MORGAN:** *(shaky laugh)* Okay. Okay. I'm going home now.
+
+`[e1_ruth_dot_001]` *(on Walt's handheld)* **DOT:** Alder's back on my board. *(exhale)* Is Ruth all right?
+
+`[e1_ruth_mor_004]` **MORGAN:** She's on the tank. She's fine. She's... fine.
+
+`[e1_ruth_dot_002]` **DOT:** Good. Good boy. Go home, Morgan. Lock up.
 
 **Walk home.** Every porch light is on. Walt's porch is empty. His **truck**
 is gone from the driveway.
@@ -523,11 +571,11 @@ hospital ambience, a pager going off and an overhead page.
 > 1. `[e1_mom2_mor_001]` "Did you just call?" → `[e1_mom2_jen_002]` **JEN:** "Did I— no? I've been in a trauma since eight. Why?"
 > 2. `[e1_mom2_mor_002]` "Somebody was in the house." → `[e1_mom2_jen_003]` **JEN:** "What? Morgan, what do you mean in the house?"
 
-`[e1_mom2_mor_003]` **MORGAN:** The door was open when I got back from the transformer. There were boot prints. Somebody unscrewed the light bulbs. And the candles are gone.
+`[e1_mom2_mor_003]` **MORGAN:** The door was open when I got back from Mrs. Halvorsen's. There were boot prints. Somebody unscrewed the light bulbs. And the candles are gone.
 
-`[e1_mom2_jen_004]` **JEN:** From the— what were you doing at the *transformer*?
+`[e1_mom2_jen_004]` **JEN:** Back from— what were you doing at *Ruth Halvorsen's*? In the dark?
 
-`[e1_mom2_mor_004]` **MORGAN:** Dot asked me! The power went out and Ray was stuck, and—
+`[e1_mom2_mor_004]` **MORGAN:** Dot asked me! Her oxygen machine was off and her phone was dead and Ray was stuck, and—
 
 `[e1_mom2_jen_005]` **JEN:** *(a long breath; she makes herself calm)* Okay. Okay. Was it Grandpa? He takes the bulbs out sometimes. He thinks they're listening. And he did the candles at Thanksgiving, remember?
 
