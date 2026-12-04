@@ -67,6 +67,10 @@ updating it and pushing.** Local sessions: `git pull` first.
    D3 (release model). ROADMAP §2.
 
 ## Things to know
+- **Creature concept art from the owner (2026-12-04)**: notes in
+  `docs/art/REFERENCES.md` §1c. It has a face, three eyes, a stitched grin,
+  teeth, horns and claws, which CAST.md §5 currently forbids. **Waiting on the
+  owner** to choose how it fits before changing the bible or the model.
 - **New owner rule: no pop-in (CLAUDE.md).** The creature currently appears and
   hides by toggling `visible` instantly (`entities/LeaningMan.js` `appearAt`,
   `hide`; called from `prologue.js` door step, `Wilderness.js`, and the

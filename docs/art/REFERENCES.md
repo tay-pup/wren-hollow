@@ -54,6 +54,34 @@ They're the owner's own, so they could be committed later if the owner wants
 - The car in the clip is modern; we take only how the light behaves, never the
   vehicle (the game is 1996).
 
+## 1c. Creature concept sheets from the owner (2026-12-04)
+Four sheets, not committed yet (ask the owner before adding images). Notes:
+
+1. **Painted sheet (signed "GH"):** a tall, gaunt grey humanoid. Long arms
+   ending in **black-dipped hands** with long hooked fingers, a starved torso,
+   bent knees. Poses: standing wide, **crouched on its heels** with a hand on
+   the ground, from behind (hunched back, sloped shoulders), and **bent forward
+   almost double**, head hanging, dripping. Face: a dark smeared mask, two small
+   pale eyes in black sockets, long thin fangs, black fluid running down the
+   chin and chest.
+2. **Face studies (line art):** a split, peeled-back nose over bare teeth,
+   white eyeless sockets; a plain human head with **two black-ringed glowing
+   eyes**; a hairless figure with a too-wide stitched mouth and long clawed arms.
+3. **Head variants A–D:** a bald head with small horns, a **vertical stitched
+   seam** down the skull, **three eyes** (two on one side), a **stitched
+   ear-to-ear grin** (open teeth in A, B, D; sewn shut in C; white glowing
+   eyes and dripping in B).
+4. **Full bodies A and B:** that head on a very long, hairy, emaciated body;
+   **arms reaching the knees or lower**, long claws on hands and feet, dark
+   slashes and stitches on the torso and legs. A: wide crouched stance facing
+   the camera. B: hunched, one hand to its face, leaning.
+
+**Against the current bible (CAST.md §5, the Neighbor):** the *body* matches it
+well (stretched limbs, crooked lean, starved waist, long dark hands, never
+standing straight). The *face* doesn't: §5 forbids teeth, a mouth, claws,
+visible ribs and any face ("a person-shaped absence"). The owner decides how to
+reconcile them (see HANDOFF).
+
 ## 2. What the owner's clips show (2026-12-04)
 The owner sent five screen recordings of a Fears to Fathom menu and episode
 start (with a streamer's face cam, ignored) plus one in-game screenshot. Our
