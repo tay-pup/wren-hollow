@@ -31,12 +31,10 @@
 
     "creature.branch_snap": { "files": ["sfx/creatures/woods/branch_snap_01.ogg", "sfx/creatures/woods/branch_snap_02.ogg", "sfx/creatures/woods/branch_snap_03.ogg"], "volume": 0.9, "refDistance": 8, "pitch": [0.85, 1.05] },
     "creature.knock":       { "files": ["sfx/creatures/woods/tree_knock_01.ogg", "sfx/creatures/woods/tree_knock_02.ogg"], "volume": 0.8, "refDistance": 14 },
-    "creature.step":        { "files": ["sfx/creatures/woods/step_leaves_01.ogg", "sfx/creatures/woods/step_leaves_02.ogg", "sfx/creatures/woods/step_leaves_03.ogg"], "volume": 0.7, "refDistance": 5, "pitch": [0.8, 0.95], "minGap": 0.2 },
     "tool.flashlight_die":  { "files": ["sfx/tools/flashlight_filament_die.ogg"], "volume": 0.7 },
 
     "stalker.appear":  { "files": ["sfx/creatures/leaning/appear_creak_01.ogg", "sfx/creatures/leaning/appear_creak_02.ogg"], "volume": 0.9, "refDistance": 6 },
     "stalker.step":    { "files": ["sfx/creatures/leaning/step_01.ogg", "sfx/creatures/leaning/step_02.ogg", "sfx/creatures/leaning/step_03.ogg"], "volume": 0.9, "refDistance": 5, "pitch": [0.85, 1.0] },
-    "stalker.breath":  { "files": ["sfx/creatures/leaning/breath_01.ogg"], "volume": 0.8, "refDistance": 3, "minGap": 4 },
     "stalker.vanish":  { "files": ["sfx/creatures/leaning/vanish_01.ogg"], "volume": 0.6, "refDistance": 6 },
     "stinger.sighting": { "files": ["sfx/stingers/sighting_01.ogg", "sfx/stingers/sighting_02.ogg"], "bus": "music", "volume": 0.9, "minGap": 8 },
 

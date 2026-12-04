@@ -44,8 +44,8 @@ export function register(game) {
     if (to === 'title') { audio.setLoop('wind', null); audio.setLoop('rain', null); audio.setLoop('heart', null); }
   });
 
-  // Small background system: tired breathing, distant dogs, the creature's breath.
-  let dogTimer = 25, breathTimer = 0, lmBreath = 0;
+  // Small background system: tired breathing and distant dogs.
+  let dogTimer = 25, breathTimer = 0;
   game.addSystem({
     update(dt) {
       if (game.state !== 'playing') return;
@@ -58,12 +58,8 @@ export function register(game) {
         const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 80;
         audio.play('amb.dog_far', { position: p.position.clone().set(p.position.x + Math.cos(a) * d, p.position.y + 2, p.position.z + Math.sin(a) * d), volume: 0.6 });
       }
-      const e = lm();
-      lmBreath -= dt;
-      if (e?.object.visible && e.distance < 14 && lmBreath <= 0) {
-        lmBreath = 3.5 + Math.random() * 2;
-        audio.play('stalker.breath', { follow: e.chest });
-      }
+      // The creature never breathes (CAST.md §5); close up you hear only ice
+      // creaking where it stands, which LeaningMan's stalker:step already plays.
     },
   }, 85, ['playing']);
 }

@@ -197,9 +197,13 @@ export class Wilderness {
     g.bus.emit('wild:sound', { id, position: _p.clone() });
   }
 
-  // Hunted: something keeps pace a beat behind your own steps.
+  // Hunted: something keeps pace a beat behind your own steps. It has no
+  // footsteps (CAST.md §5), so what answers is ice creaking where it stands,
+  // and now and then a branch giving way.
   onFootstep() {
     if (this.stage < 4 || this.depth <= 0) return;
-    if (Math.random() < 0.55) setTimeout(() => this.soundAround('creature.step', 16, 26, true), 180 + Math.random() * 120);
+    const r = Math.random();
+    const id = r < 0.12 ? 'creature.branch_snap' : r < 0.55 ? 'stalker.step' : null;
+    if (id) setTimeout(() => this.soundAround(id, 16, 26, true), 180 + Math.random() * 120);
   }
 }

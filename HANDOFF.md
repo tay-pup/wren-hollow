@@ -57,11 +57,10 @@ updating it and pushing.** Local sessions: `git pull` first.
    shifts of a recording.
    **Still silent (on purpose):** `stinger.sighting`, `player.caught`,
    `music.*` (soundtrack: team-made), `obj.breaker_reset` (unused since the
-   opening rewrite), `tool.flashlight_die` (no good match yet), and
-   `stalker.breath` / `creature.step`: CAST.md §5 says the creature has no
-   breath and no footsteps, yet `sound_events.js` (line ~65) and
-   `story/Wilderness.js` (line ~203) still play them. Ask the owner, then
-   remove those calls or change the rule.
+   opening rewrite) and `tool.flashlight_die` (no good match yet). The creature's
+   breath and footsteps were removed (owner OK, 2026-12-04): CAST.md §5 says it
+   has neither; the woods hunt now answers your steps with ice creaks and the
+   odd branch snap.
 4. V3 → V9 after that, one at a time, every tier checked. **Ask D1 before V8.**
 5. **Still waiting on the owner:** D1 (how humans are made), D2 (voice scope),
    D3 (release model). ROADMAP §2.
