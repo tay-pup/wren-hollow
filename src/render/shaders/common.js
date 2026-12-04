@@ -64,7 +64,7 @@ float flashCookie(float cd) {
   float hot = exp(-1.7 * a2 / hot2);
   float s = clamp(1.0 - a2 / spill2, 0.0, 1.0);
   float spill = s * s * (3.0 - 2.0 * s);
-  return hot + 0.2 * spill * spill;
+  return hot + 0.4 * spill * spill;
 }
 
 // Photometric flashlight: cookie / d^2, no range window. Returns irradiance scale.
@@ -93,7 +93,7 @@ vec3 directLight(vec3 P, vec3 N) {
   }
   if (uFlashPos.w > 0.0) {
     vec3 L;
-    sum += uFlashCol * (uFlashPos.w * 55.0 * flashIrradiance(P, N, L));
+    sum += uFlashCol * (uFlashPos.w * 120.0 * flashIrradiance(P, N, L));
     // Light bounced off whatever the beam is hitting: a soft fill around the
     // spot that matters most indoors and against nearby walls.
     if (uFlashBounce.w > 0.0) {

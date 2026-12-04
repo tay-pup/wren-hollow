@@ -26,6 +26,8 @@ export class Wilderness {
     this.enabled = true;
     this.hunterId = 'leaning_man';
     this.safe = [{ x: 0, z: 0, r: 330 }];
+    this.highGround = 70;   // meters above the town floor where the hunt begins
+    this.farLimit = 1400;   // or this far past the safe shapes, at any height
     this.exposure = 0;
     this.stage = 0;
     this.depth = 0;
@@ -82,7 +84,10 @@ export class Wilderness {
     const g = this.game;
     if (!this.enabled || g.state !== 'playing' || g.player.frozen || dt <= 0) return;
     const P = g.player.position;
-    this.depth = this.depthAt(P.x, P.z);
+    // The forest is free to explore. The hunt only starts once you climb into
+    // the high country (or wander very far out): depth counts from there.
+    const flat = this.depthAt(P.x, P.z);
+    this.depth = flat <= 0 ? flat : Math.max(P.y - this.highGround, flat - this.farLimit);
 
     if (this.depth <= 0) {
       this.lastSafe = this.lastSafe ?? new THREE.Vector3();

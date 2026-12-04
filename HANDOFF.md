@@ -63,3 +63,28 @@ updating it and pushing.** Local sessions: `git pull` first.
   (excluded locally). Leave them alone unless the owner asks.
 - The Claude desktop app's browser pane blocks typing passwords, so GitHub
   sign-ins happen in the owner's own browser.
+
+## Late update, 2026-12-04: owner feedback from playing
+The owner played it on Chromebook and Ultra tiers and said:
+- **The streetlights look "horrid"**: big flat fan-shaped light cones. **Quick fix
+  done:** cone meshes are much fainter and softer (`render/LampFX.js`). The real
+  fix is Engine v3 **V2** (modeled fixtures, IES-style profiles, shadows).
+- **Standing under a streetlight washed the whole screen orange.** **Quick fix
+  done:** lamp fog scattering eases off as the camera gets close
+  (`shaders/atmosphere.js`, the `under` factor).
+- **The flashlight is too weak and doesn't feel like a real one.** **Quick fix
+  done:** about 2x power and a wider spill (`shaders/common.js`: gain 120,
+  spill 0.4). Re-tune it during V2 against real flashlight photos.
+- **The forest is too dark to explore, and exploring should be allowed.** The
+  hunt should only start **once the player gets high up.** **Done:**
+  `story/Wilderness.js` now only counts depth above `highGround` (70 m over the
+  town) or past `farLimit` (1,400 m out). Tune both after playtesting. The
+  forest's darkness itself (moon ambient, flashlight) still needs a proper pass.
+- **Wants ambient particles in the light** (dust motes in lamp and flashlight
+  beams): Engine v3 **V5**.
+- **The bar for lighting:** "incredibly realistic and crisp, Unreal Engine 5
+  quality", while still **scaled to the game's own rendering and art style**.
+  Treat this as the goal for V1–V2 and V9.
+
+These quick fixes were checked only briefly (the game loads and plays, no shader
+errors). Look at them on every tier before starting V1.

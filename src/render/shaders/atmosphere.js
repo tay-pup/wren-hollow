@@ -95,7 +95,10 @@ void main() {
     // Extinction from the camera to the glow, through the real height fog,
     // scaled by the fog actually present around the lamp.
     float ext = fogTransmittance(cam, cp) * fogDensityAt(cp.y) / max(uFogDensity, 1e-4);
-    scat += uLampCol[i].rgb * a * spot * win * ext;
+    // Standing under a lamp: every ray passes close to the bulb, which used to
+    // flood the whole frame orange. Ease the glow off as the camera gets close.
+    float under = mix(0.18, 1.0, smoothstep(2.0, 12.0, length(lp - cam)));
+    scat += uLampCol[i].rgb * a * spot * win * ext * under;
   }
   col += scat * uScatter * uFogDensity * 5.0;
 

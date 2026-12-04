@@ -37,8 +37,8 @@ varying vec3 vTint;
 void main() {
   if (vLevel < 0.01) discard;
   vec3 V = normalize(cameraPosition - vWorld);
-  float edge = pow(abs(dot(normalize(vN), V)), 1.8);
-  float fall = mix(1.0, 0.12, vH);
+  float edge = pow(abs(dot(normalize(vN), V)), 3.0);
+  float fall = mix(1.0, 0.0, sqrt(vH));
   fall *= smoothstep(0.0, 0.06, vH);
   float camD = distance(cameraPosition, vWorld);
   float nearFade = smoothstep(0.8, 5.0, camD) * (1.0 - smoothstep(180.0, 320.0, camD));
@@ -129,7 +129,7 @@ export class LampFX {
     if (this.coneLamps.length) {
       const g = new THREE.ConeGeometry(1, 1, 20, 1, true);
       g.translate(0, -0.5, 0);
-      const mesh = new THREE.InstancedMesh(g, this.material(CONE_VERT, CONE_FRAG, 0.05), this.coneLamps.length);
+      const mesh = new THREE.InstancedMesh(g, this.material(CONE_VERT, CONE_FRAG, 0.018), this.coneLamps.length);
       const level = new Float32Array(this.coneLamps.length);
       const tint = new Float32Array(this.coneLamps.length * 3);
       this.coneLamps.forEach((l, i) => {
