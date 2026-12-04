@@ -50,6 +50,13 @@ updating it and pushing.** Local sessions: `git pull` first.
    downloading anything**: each download needs their OK (file name, source,
    size), or they download the Sonniss GDC bundle to a local folder and we pick
    from it. Log every sound in the SOUND.md ledger. Never synthesize.
+   **The owner chose one-at-a-time approval (on their phone).** Done so far:
+   Kenney Impact Sounds (approved 2026-12-04): 24 files for footsteps (grass,
+   concrete, wood, snow), door and pole knocks, tree knock, trash can lid and
+   landing, all in `assets/audio/LICENSES.csv`. Picked by name, not by ear:
+   the owner should listen and swap any that sound wrong. Next to propose:
+   Kenney RPG Audio (0.96 MB), Interface Sounds (0.83 MB), UI Audio (0.41 MB),
+   then Freesound/Pixabay for ambience, hum, squelch and dogs.
 4. V3 → V9 after that, one at a time, every tier checked. **Ask D1 before V8.**
 5. **Still waiting on the owner:** D1 (how humans are made), D2 (voice scope),
    D3 (release model). ROADMAP §2.
