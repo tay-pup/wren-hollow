@@ -352,7 +352,7 @@ export function register(game) {
               g.quests.after(1.2, () => setWindows(g, 0.5));
               g.quests.after(3.0, () => setWindows(g, 0));
               setTownAtmosphere(g, 'alder_fog');
-              g.audio.play('obj.transformer_hum', { position: T.clone().setY(T.y + 2), loop: true, volume: 0.6 }).then((h) => { hum = h; });
+              g.audio.play('obj.transformer_hum', { position: T.clone().setY(T.y + 2), loop: true, volume: 0.6, fadeIn: 0.8 }).then((h) => { hum = h; });
               g.quests.after(2.5, () => g.dialogue.play([
                 { s: RUTH, t: "There. Go on home, Morgan. Straight home. Don't you stop for anybody.", v: 'e1_ruth_ruth_003' },
                 { s: MORGAN, t: "Okay. Okay. I'm going home now.", v: 'e1_ruth_mor_003' },

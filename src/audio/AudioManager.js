@@ -99,13 +99,21 @@ export class AudioManager {
       return null;
     }
     const c = this.ctx;
+    // Loading can take a moment: never schedule the start (or a fade) in the past.
+    const t0 = Math.max(c.currentTime, now + (opts.delay || 0));
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.loop = opts.loop ?? !!def.loop;
     const [p0, p1] = def.pitch || [1, 1];
     src.playbackRate.value = (opts.pitch ?? 1) * (p0 + Math.random() * (p1 - p0));
     const gain = c.createGain();
-    gain.gain.value = (def.volume ?? 1) * (opts.volume ?? 1);
+    const level = (def.volume ?? 1) * (opts.volume ?? 1);
+    gain.gain.value = level;
+    // Optional swell-in (owner rule: nothing cuts in abruptly; loops especially).
+    if (opts.fadeIn > 0) {
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(level, t0 + opts.fadeIn);
+    }
     let node = src.connect(gain);
     let panner = null;
     const pos = opts.follow || opts.position;
@@ -122,7 +130,7 @@ export class AudioManager {
       node = node.connect(panner);
     }
     node.connect(this.buses[opts.bus || def.bus || 'sfx']);
-    src.start(now + (opts.delay || 0));
+    src.start(t0);
     const handle = {
       src, gain, panner, follow: opts.follow || null,
       stop: (fade = 0.2) => {
