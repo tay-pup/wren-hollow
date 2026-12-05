@@ -1,6 +1,6 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-04, end of the home-PC session. Update this file at the end
+*Last updated 2026-12-04, late home-PC session (creature rebuild). Update this file at the end
 of every session so the next one (on any device) picks up exactly here.*
 
 ## The owner works from three places
@@ -41,13 +41,24 @@ updating it and pushing.** Local sessions: `git pull` first.
    C1 the creature (everything) -> C2 the people -> C3 camera, acting, world
    look -> then the game, with a new opening (wake in the house to a ringing
    phone; Mom says take out the trash; real bag and lid physics) and a story
-   rewrite. **C1 is in progress:** spec in docs/characters/CREATURE_BUILD.md,
-   model scripted in Blender 5.0 (tools/creature/build.py, headless, about
-   1 minute with renders; output in tools/creature/out/, git-ignored). Step 1
-   blockout is done and was sent to the owner. Next in step 1/2: wider jaw and
-   cheeks, deeper nose slits, stitches on the seam and grin corners, flared
-   neck (compare against sheet 3B), then the rig and the sheet poses, then baked
-   textures. Open questions for the owner in CREATURE_BUILD.md section 6.
+   rewrite. **C1 is in progress:** spec and pipeline in
+   docs/characters/CREATURE_BUILD.md §1. The model was **rebuilt from scratch**
+   (2026-12-04, late) as a scripted SDF sculpt (tools/creature/sdf.py, head.py,
+   body.py, build.py; anim.py for poses, stills, videos; out/ is git-ignored).
+   Done: head B with the lipless teeth window and stitched grin, the face
+   tearing open in **three flaps** (left, right, chin) onto a bloody inside with
+   small teeth and an open throat; body A measured off sheet 4 with ribs on the
+   flanks over a caved stomach; hair; a 109-bone rig with part-based weights;
+   sheet side-by-sides; a woods-at-night set; 1080p60 videos
+   (`tools/creature/out/render_all.sh`, 9 videos, several hours on this PC).
+   **Waiting on the owner's review** of the stills and videos sent 2026-12-04.
+   Known gaps vs the sheets: pose A's stance is narrower than the sheet, the
+   hip projections read a bit flat, hair density changes in bands on the back.
+   Next in C1: owner fixes, baked textures, GLB export + LODs for every tier,
+   the game import (**GLTFLoader download still needs the owner's OK**), the
+   jumpscares, the two kills the owner named (the bite: the face opens and it
+   bites the head off; the pin: it pushes you down and rips you open, with
+   library squelches), then a sound download batch for approval.
    The items below wait until C1-C3 are done, except where they are part of them.
 1. **V2, real lamps and light** (ENGINE.md §7.1, progress in §7.4). **Lamp color
    is done** (2026-12-04): street lamps are mercury vapor (cold blue-green white),

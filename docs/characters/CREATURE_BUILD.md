@@ -6,33 +6,43 @@ kills and realistic blood, built **as close to the owner's concept sheets as
 possible** (`docs/art/creature/`). Look and rules: [CAST.md §5](CAST.md).*
 
 ## 1. Pipeline
-The model is **scripted in Blender** (5.0, headless), so it can be rebuilt
-and tuned from text, like everything else here:
+The model is **sculpted by script in Blender** (5.0, headless): signed-distance
+shapes, each blended into or carved out of the surface, meshed with surface
+nets and projected exactly onto the surface. It rebuilds from text in about
+2 minutes (`--quick`) or 4 (full: 1.45M faces, 70k hairs).
 
 ```
-tools/creature/build.py  ->  assets/models/creature.glb  (+ preview renders)
-"C:/Program Files/Blender Foundation/Blender 5.0/blender.exe" -b --factory-startup --python tools/creature/build.py
+blender -b --factory-startup --python tools/creature/build.py [-- --quick]   -> tools/creature/out/creature.blend
+blender -b tools/creature/out/creature.blend --python tools/creature/anim.py -- <job> [--test]
+   jobs: stills | sheets | tear | world | 01_turntable .. 09_world (videos)
+tools/creature/out/render_all.sh      every video at 1080p60, encoded to out/videos/
 ```
 
-- **Body:** an edge skeleton with per-joint radii, skinned into a quad mesh
-  (Skin modifier) and subdivided, then shaped by script: ribs, sunken belly,
-  bony knees and elbows, the sloped uneven shoulders.
-- **Head (variant B):** a dense sphere shaped by script: big cranium, the
-  stitched seam groove, three eye sockets (two stacked on one side), skull-like
-  nose slits, the ear-to-ear mouth slot, cheek slits. Separate parts: three eyes,
-  crowded teeth, two short horns, large flared ears.
-- **Hands and feet:** long fingers with an extra joint and long hooked black
-  claws (separate meshes, bone-parented); long feet with clawed toes.
-- **Rig:** one armature (about 60 bones with fingers), automatic weights, plus
-  bones for the jaw, the stitches and the neck.
-- **Textures** baked in Blender: ashen base color with the black-dipped hands and
-  forearms, bruised sockets, stitches, slashes, the drip from the mouth;
-  normal map for skin, ribs and bristles; roughness (matte skin, wet mouth).
-- **LODs:** full detail on High/Ultra, decimated on Low/Medium, a light
-  version for Chromebook. The silhouette must survive every tier.
-- **Game side:** vendor three's `GLTFLoader` (needs the owner's OK to download
-  it), and a textured, skinned path in `WorldMaterial` that keeps our lamps,
-  flashlight, fog and shadows. Eyeshine stays a shader effect.
+- `sdf.py`: the sculpting library (ellipsoids, tapered capsules, smooth tube
+  chains, boxes, custom fields; surface nets on a narrow band).
+- `head.py`: head B in head-local metres. The lipless teeth window, two nose
+  slits, three sockets, the skull seam, the ears, and **the tear**: a hollow
+  behind the whole lower face and four cuts through the skin (the grin cut each
+  side, the jaw cut under each cheek, two lines down the chin) so the face
+  opens in **three flaps**: its left cheek, its right cheek and the chin. Behind
+  them: raw bloody meat, small inner teeth, an open throat.
+- `body.py`: body A measured off sheet 4 (1 px = 2.36 mm, 2.70 m to the
+  crown). The trunk is one lofted form from measured sections: ribcage, the
+  arched rib ledge, **a stomach caved in to the spine**, the pelvis. Ribs show
+  only on the flanks (eight a side, more than it should have). Leg scratches
+  wrap round the legs as on the sheet; no slashes on the torso.
+- `build.py`: meshes, teeth, horns, claws, stitches, hair (combed down the
+  limbs, densest on the arms, legs, shoulders and upper back), the 109-bone rig
+  (fingers, toes, jaw/chin, flapL/flapR, tongue, eyes, ears, skull halves),
+  weights, vertex colour and materials, the breathing shape key.
+  Body weights: each bit of skin belongs to a part (torso, an arm, a leg),
+  chosen by the part shapes and by which way the skin faces, so an arm hanging
+  against the ribs never drags the ribs with it; parts only blend at the
+  shoulder and the hip.
+- `anim.py`: the pose library (bind, T, sheet A, sheet B, scream/tear, lurk),
+  the grey studio, the woods-at-night set, the stills and the videos.
+- **Still to do:** baked textures, GLB export and LODs for every tier, the
+  game import (GLTFLoader needs the owner's OK to download).
 
 ## 2. Animation set (made in the Blender script, exported as clips)
 Idle poses that fit "never seen moving in light": **lean** (around an edge),
@@ -58,6 +68,10 @@ Every scare follows the no-pop rule: it gets placed off camera or under cover
 (darkness, a flicker), never popped in plain view.
 
 ## 4. Catches and kills
+Owner (2026-12-04): **the bite**: the face tears open in its three flaps onto the
+bloody inside and the throat, and it bites the head off. **The pin**: it pushes
+you down and rips you open, with wet squelches (library sounds, §5).
+
 A catch is a **scripted, camera-held sequence** in first person (the player
 loses control): it grabs, lifts, and the kill plays out close and lit.
 Variants by place and episode: dragged into the dark, lifted by the throat,
@@ -76,15 +90,31 @@ wood and metal, deep layered creature vocal hits for the scares (animal and
 processed human screams from the libraries), a low sub "presence" drone, the
 jumpscare stingers (team-made with the soundtrack, or library hits until then).
 
-## 6. Open questions for the owner
-- Does the grin **tear open** at the catch (the first and only time we see
-  inside the mouth)? Or does it stay sewn even while it kills?
-- Can it make a **sound of its own** at a scare (a vocal shriek), or does its
-  silence stay, with the horror sound coming from what it does?
+## 6. Owner decisions (2026-12-04)
+- **The grin tears open** at the catch: the stitches rip and the face opens in
+  three flaps, left, right and the chin (like petals), onto a bloody inside,
+  small inner teeth and a visible throat.
+- **Ribs, not slashes:** the ribs show over a caved-in stomach; no cuts across
+  the body.
+- **Renders:** 1080p 60 fps (4K if it can be afforded), hair where the sheet
+  has it, several animations, and one shot in the world: lit, curled over,
+  staring at you.
+- **It screams/shrieks** at the scares (library vocal hits, layered; no AI
+  voices, no synthesis). The silence stays the rest of the time.
+- **The face has several seams that can open**, each stitched shut: the grin
+  slit out to the ears, the skull seam, a slit on each cheek, two seams down
+  the neck. Each gets bones so it can split open in the kills and scares.
+- **Neon eyes:** the three eyes really glow (emissive plus bloom), white with a
+  cold tint, and light the bruised sockets around them.
+- **Insanely detailed:** real skin, not a smooth mannequin. Pores, wrinkles at
+  every joint, mottled ashen color, faint veins, ribs pressing through, coarse
+  bristles on the arms, legs, shoulders and back, wet gums and teeth. Reviews
+  are done with **extreme close-up renders** (face, eyes, stitches, mouth,
+  hands, skin), not just full-body shots.
 
 ## 7. Steps
-1. Base mesh, body and head, previews against the sheets. *(started)*
-2. Hands, feet, claws, teeth, horns, ears, eyes. Owner review of the look.
-3. Rig, weights, the pose set. 4. Textures and bakes. 5. Game import (GLB,
+1. Base mesh, body and head, previews against the sheets. *(done, in review)*
+2. Hands, feet, claws, teeth, horns, ears, eyes. Owner review of the look. *(in review)*
+3. Rig, weights, the pose set. *(done: 109 bones, the three-flap tear)* 4. Textures and bakes. 5. Game import (GLB,
    material, LODs, every tier). 6. Animation clips and the behaviour hookup.
 7. Jumpscares. 8. Catches, kills, blood. 9. Sound (download batch for approval).
