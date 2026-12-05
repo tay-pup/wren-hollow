@@ -173,10 +173,13 @@ def hollow(S):
     def fn(P):
         x, y, z = P[:, 0], P[:, 1], P[:, 2]
         xm = np.where(x < 0, xmax[-1], xmax[1])
-        bot = np.where(np.abs(x) < split_x(z) + 0.004, HOLLOW_BOT, jaw_z(x) - 0.004)
+        # Under the cheek flaps the hollow cups down below the jaw cut into the
+        # throat, so a lifted flap shows a thin torn rim over a raw pit, not a
+        # flat shelf of solid neck.
+        bot = np.where(np.abs(x) < split_x(z) + 0.004, HOLLOW_BOT, np.maximum(jaw_z(x) - 0.05, HOLLOW_BOT - 0.02))
         region = np.maximum.reduce([z - (grin_z(x) - 0.0005), bot - z, np.abs(x) - xm, y - 0.035])
         return np.maximum(B.eval(P) + FLAP_SKIN, region)
-    S.custom(fn, (-0.125, -0.2, HOLLOW_BOT - 0.01), (0.125, 0.04, -0.01), k=0.006, sub=True)
+    S.custom(fn, (-0.125, -0.2, HOLLOW_BOT - 0.03), (0.125, 0.04, -0.01), k=0.006, sub=True)
 
 def tears(S, surf):
     """the tear lines, cut clean through the flaps into the hollow: the grin

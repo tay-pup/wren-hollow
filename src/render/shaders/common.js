@@ -152,7 +152,12 @@ vec3 directLight(vec3 P, vec3 N) {
     vec3 L;
     float fl = flashIrradiance(P, N, L);
 #ifdef LAMP_SHADOWS
+#ifndef NO_FLASH_SHADOW
+    // (The creature skips this: the beam comes from the eye, so its shadows on
+    // him are hidden from the camera, and on a close skinned body they turned
+    // into self-shadowing that blacked him out.)
     if (uFlashShadow >= 0.0 && fl > 0.0) fl *= shadowAt(int(uFlashShadow), P, N, distance(P, uFlashPos.xyz));
+#endif
 #endif
     sum += uFlashCol * (uFlashPos.w * 120.0 * fl);
     // Light bounced off whatever the beam is hitting: a soft fill around the

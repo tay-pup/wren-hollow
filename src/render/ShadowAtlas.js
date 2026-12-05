@@ -205,7 +205,7 @@ export class ShadowAtlas {
   swapOne(o) {
     if (!o.visible) return;
     const m = o.material;
-    if (o.isMesh && m && (m.name === 'WorldMaterial' || m.name === 'TerrainMaterial') && !o.userData.noShadow) {
+    if (o.isMesh && m && (m.name === 'WorldMaterial' || m.name === 'TerrainMaterial' || m.name === 'CreatureMaterial') && !o.userData.noShadow) {
       this.swapObjs.push(o);
       this.swapMats.push(m);
       if (m.name === 'TerrainMaterial') this.terrainObjs.push(o);

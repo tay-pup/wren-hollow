@@ -22,6 +22,7 @@ export const DEFAULTS = {
   shadowMoon: true,       // moonlight casts shadows
   shadowSoft: 10,         // PCF taps
   shadowUpdates: 3,       // cached lamp tiles refreshed per frame
+  creatureLod: 1,         // creature model detail: 0 (ultra) .. 4 (chromebook)
   fov: 72,
   sensitivity: 1.0,
   invertY: false,
@@ -35,19 +36,19 @@ export const DEFAULTS = {
 
 // Five tiers (ENGINE.md §6.1). 'auto' picks one from the GPU at startup.
 export const QUALITY_PRESETS = {
-  chromebook: { renderScale: 0.5, pixelRatioCap: 1, dynamicRes: true, maxLights: 6, bloom: false, weatherDensity: 0.25,
+  chromebook: { creatureLod: 4, renderScale: 0.5, pixelRatioCap: 1, dynamicRes: true, maxLights: 6, bloom: false, weatherDensity: 0.25,
     viewDistance: 1200, forestDistance: 220, beamSteps: 8, terrainDetail: 1.6,
     shadowLamps: 1, shadowRes: 512, shadowFlash: false, shadowMoon: false, shadowSoft: 1, shadowUpdates: 1 },
-  low: { renderScale: 0.67, pixelRatioCap: 1, dynamicRes: true, maxLights: 8, bloom: true, weatherDensity: 0.4,
+  low: { creatureLod: 3, renderScale: 0.67, pixelRatioCap: 1, dynamicRes: true, maxLights: 8, bloom: true, weatherDensity: 0.4,
     viewDistance: 2000, forestDistance: 300, beamSteps: 10, terrainDetail: 2.0,
     shadowLamps: 2, shadowRes: 512, shadowFlash: false, shadowMoon: false, shadowSoft: 4, shadowUpdates: 1 },
-  medium: { renderScale: 0.85, pixelRatioCap: 1, dynamicRes: false, maxLights: 12, bloom: true, weatherDensity: 0.7,
+  medium: { creatureLod: 2, renderScale: 0.85, pixelRatioCap: 1, dynamicRes: false, maxLights: 12, bloom: true, weatherDensity: 0.7,
     viewDistance: 3500, forestDistance: 420, beamSteps: 14, terrainDetail: 2.4,
     shadowLamps: 4, shadowRes: 1024, shadowFlash: true, shadowMoon: false, shadowSoft: 6, shadowUpdates: 2 },
-  high: { renderScale: 1.0, pixelRatioCap: 1.5, dynamicRes: false, maxLights: 16, bloom: true, weatherDensity: 1.0,
+  high: { creatureLod: 1, renderScale: 1.0, pixelRatioCap: 1.5, dynamicRes: false, maxLights: 16, bloom: true, weatherDensity: 1.0,
     viewDistance: 6000, forestDistance: 600, beamSteps: 20, terrainDetail: 2.8,
     shadowLamps: 6, shadowRes: 1024, shadowFlash: true, shadowMoon: true, shadowSoft: 10, shadowUpdates: 3 },
-  ultra: { renderScale: 1.0, pixelRatioCap: 2, dynamicRes: false, maxLights: 24, bloom: true, weatherDensity: 1.0,
+  ultra: { creatureLod: 0, renderScale: 1.0, pixelRatioCap: 2, dynamicRes: false, maxLights: 24, bloom: true, weatherDensity: 1.0,
     viewDistance: 12000, forestDistance: 900, beamSteps: 28, terrainDetail: 3.4,
     shadowLamps: 8, shadowRes: 1024, shadowFlash: true, shadowMoon: true, shadowSoft: 16, shadowUpdates: 8 },
 };

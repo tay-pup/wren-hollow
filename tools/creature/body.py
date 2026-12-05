@@ -36,6 +36,20 @@ for s, sx in (('R', -1), ('L', 1)):
     J['ball' + s] = V(sx * 0.17, -0.15, 0.024)
 
 # Hands: long fingers, four bones each, black hooked claws; a thumb.
+# They're laid out palm-forward, then turned about the arm so the palm faces
+# the thigh (a little back), the way a hanging hand rests. Sculpted that way,
+# no pose has to wring the forearm or the wrist to get there.
+HAND_TURN = math.radians(100)
+def hand_rot(s):
+    sx = -1 if s == 'R' else 1
+    a = -sx * HAND_TURN
+    c, sn = math.cos(a), math.sin(a)
+    return lambda v: V(c * v[0] - sn * v[1], sn * v[0] + c * v[1], v[2])
+def hand_turned(s, p):
+    """turn a point of the hand about the vertical through the hand joint"""
+    h = J['hand' + s]
+    return h + hand_rot(s)(p - h)
+HAND_DORSAL = {s: hand_rot(s)(V(0, 1, 0)) for s in 'RL'}   # back of the hand
 FINGERS = {}   # name -> list of joint positions (base .. tip)
 def build_fingers():
     for s, sx in (('R', -1), ('L', 1)):
@@ -53,7 +67,7 @@ def build_fingers():
                 d = V(spread * 0.35, -math.sin(ang), -math.cos(ang))
                 p = p + d / np.linalg.norm(d) * ln * f
                 pts.append(p.copy())
-            FINGERS[f'f{k}{s}'] = pts
+            FINGERS[f'f{k}{s}'] = [hand_turned(s, q) for q in pts]
         # thumb: off the inner side of the palm, toward the front
         tb = h + V(-sx * 0.03, -0.024, 0.0)
         pts = [tb]
@@ -62,7 +76,7 @@ def build_fingers():
             d = V(-sx * 0.07, -0.45 - 0.12 * n, -0.88)
             p = p + d / np.linalg.norm(d) * f
             pts.append(p.copy())
-        FINGERS[f't{s}'] = pts
+        FINGERS[f't{s}'] = [hand_turned(s, q) for q in pts]
         # toes: long, clawed
         b = J['ball' + s]
         for k, (ox, ln) in enumerate(((-0.042, 0.11), (-0.015, 0.135), (0.013, 0.13), (0.039, 0.11))):
@@ -242,17 +256,18 @@ def extremities(S):
     """hands and feet, in the same sculpt so there are no seams"""
     for s, sx in (('R', -1), ('L', 1)):
         W, Hn = J['wrist' + s], J['hand' + s]
-        pc = (W + Hn) / 2 + V(0, -0.004, -0.028)
-        S.ell(pc, (0.04, 0.016, 0.056), k=0.025)                                       # palm
-        S.ball(W + V(sx * 0.018, 0.013, 0.0), 0.012, k=0.012)                          # wrist knob
+        R = hand_rot(s)                                    # the hand is turned palm-in
+        pc = (W + Hn) / 2 + R(V(0, -0.004, -0.028))
+        S.ell(pc, (0.019, 0.039, 0.056), k=0.025)                                      # palm (turned ~90°)
+        S.ball(W + R(V(sx * 0.018, 0.013, 0.0)), 0.012, k=0.012)                       # wrist knob
         for k in range(4):
             pts = FINGERS[f'f{k}{s}']
-            S.chain([pc + V(0, 0.002, 0.01), pts[0]], [0.011, 0.0135], k=0.012)         # metacarpals
+            S.chain([pc + R(V(0, 0.002, 0.01)), pts[0]], [0.011, 0.0135], k=0.012)      # metacarpals
             S.chain(pts, [0.0135, 0.0118, 0.0104, 0.009, 0.0072], k=0.006)
             for n in range(1, len(pts) - 1):
-                S.ball(pts[n] + V(0, 0.0035, 0), (0.0118, 0.0104, 0.009)[n - 1] * 1.08, k=0.006)   # knuckles
+                S.ball(pts[n] + R(V(0, 0.0035, 0)), (0.0118, 0.0104, 0.009)[n - 1] * 1.08, k=0.006)   # knuckles
         pts = FINGERS[f't{s}']
-        S.chain([pc + V(-sx * 0.025, -0.006, 0.02)] + pts, [0.014, 0.0125, 0.011, 0.0092, 0.0075], k=0.014)
+        S.chain([pc + R(V(-sx * 0.025, -0.006, 0.02))] + pts, [0.014, 0.0125, 0.011, 0.0092, 0.0075], k=0.014)
         A, Hl, B = J['ankle' + s], J['heel' + s], J['ball' + s]
         S.ball(Hl, 0.034, k=0.03)
         S.cap(A, B, 0.038, 0.03, k=0.03)

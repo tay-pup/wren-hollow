@@ -195,6 +195,12 @@ under a shadowed lamp, at 240 fps on the reference machine.
 ### P9 — Polish & ship · **M**
 - Accessibility (subtitle size and background, colorblind-safe speaker names, hold-to-skip), settings, performance and QA passes, store page, trailer and credits
 
+### P10 — Co-op (owner's wish, 2026-12-04: "for wayyyy later") · **XL**, not scheduled
+- 4–6 player co-op with lobbies and built-in voice chat
+- A mode where one player plays the creature
+- Several player characters (variations of our characters, each modelled and rigged)
+- Until then, nothing is built for it. New systems just avoid blocking it: creature behaviour driven by intents a player could also give, no single-player assumptions baked into entity state, and character tech that supports variants.
+
 ### Milestones
 | M | Contents | Gate |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-04, late home-PC session (creature rebuild). Update this file at the end
+*Last updated 2026-12-05, home-PC session (creature in the game). Update this file at the end
 of every session so the next one (on any device) picks up exactly here.*
 
 ## The owner works from three places
@@ -41,24 +41,37 @@ updating it and pushing.** Local sessions: `git pull` first.
    C1 the creature (everything) -> C2 the people -> C3 camera, acting, world
    look -> then the game, with a new opening (wake in the house to a ringing
    phone; Mom says take out the trash; real bag and lid physics) and a story
-   rewrite. **C1 is in progress:** spec and pipeline in
-   docs/characters/CREATURE_BUILD.md §1. The model was **rebuilt from scratch**
-   (2026-12-04, late) as a scripted SDF sculpt (tools/creature/sdf.py, head.py,
-   body.py, build.py; anim.py for poses, stills, videos; out/ is git-ignored).
-   Done: head B with the lipless teeth window and stitched grin, the face
-   tearing open in **three flaps** (left, right, chin) onto a bloody inside with
-   small teeth and an open throat; body A measured off sheet 4 with ribs on the
-   flanks over a caved stomach; hair; a 109-bone rig with part-based weights;
-   sheet side-by-sides; a woods-at-night set; 1080p60 videos
-   (`tools/creature/out/render_all.sh`, 9 videos, several hours on this PC).
-   **Waiting on the owner's review** of the stills and videos sent 2026-12-04.
-   Known gaps vs the sheets: pose A's stance is narrower than the sheet, the
-   hip projections read a bit flat, hair density changes in bands on the back.
-   Next in C1: owner fixes, baked textures, GLB export + LODs for every tier,
-   the game import (**GLTFLoader download still needs the owner's OK**), the
-   jumpscares, the two kills the owner named (the bite: the face opens and it
-   bites the head off; the pin: it pushes you down and rips you open, with
-   library squelches), then a sound download batch for approval.
+   rewrite. **C1 is in progress** (spec: docs/characters/CREATURE_BUILD.md §1).
+   The creature is a scripted SDF sculpt (tools/creature/: sdf.py, head.py,
+   body.py, build.py; clips.py for the game clips; check_clips.py; export.py;
+   out/ is git-ignored) and **it's in the game** (src/characters/CreatureModel.js,
+   CreatureAnimator.js, render/CreatureMaterial.js + shaders/creature.js,
+   entities/LeaningMan.js swaps it in off camera).
+   **Pipeline:** `blender -b --python tools/creature/build.py -- [--quick]` ->
+   `blender -b out/creature.blend --python clips.py` (~25 min, every frame keyed)
+   -> `blender -b out/creature_anim.blend --python check_clips.py` (must print
+   CHECK OK: nothing below the ground, no limb through another) ->
+   `blender -b out/creature_anim.blend --python export.py -- [--quick]` (5 LOD
+   GLBs + clips.json into assets/models/creature/). In-game capture:
+   `node tools/showcase/capture.mjs tools/showcase/out_creature 1900 creature_director.js`.
+   **Done 2026-12-04/05 (owner feedback):** hands turned palm-in; the neck seam;
+   shoulder weights smoothed over the mesh (no skin stretch); a ground guard and
+   a limb guard on every clip frame; the walk is now a **gorilla knuckle-walk**
+   and the run a knuckle gallop; claws open for the lunge and a new **`rip`**
+   clip (both hands, raking) used when he's within 2.2 m; neck look-at (yaw/pitch
+   limits like a person); root motion; slope fitting and auto-crawl on steep
+   ground. In-game look: shadow acne and his own flashlight shadow were
+   blacking him out (the creature now skips the flashlight shadow lookup), hair
+   is lit along the strand (normals carry the strand direction), skin tint 0.6.
+   **The GLBs in assets/models/creature/ are a --quick export (1 K textures),
+   not committed** (41 MB of binaries): ask the owner about Git LFS before
+   committing models, or regenerate them with the pipeline.
+   **Owner rules for this work:** no video renders until the animations, the
+   texture bake and the hair are signed off; final renders at **1080p60**.
+   **Next:** owner's review of wren_creature_ingame_v2.mp4 (sent 2026-12-05);
+   the AO bake still comes out dark (mean 0.24, the fallback is used); the full
+   (non-quick) build and export; the two kills (bite, pin-and-rip) with library
+   squelches, then a sound download batch for approval.
    The items below wait until C1-C3 are done, except where they are part of them.
 1. **V2, real lamps and light** (ENGINE.md §7.1, progress in §7.4). **Lamp color
    is done** (2026-12-04): street lamps are mercury vapor (cold blue-green white),

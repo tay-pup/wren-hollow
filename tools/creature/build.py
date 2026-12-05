@@ -14,7 +14,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
 import head, body
-from body import J, FINGERS, HEAD_POS, HEAD_SCALE, hw
+from body import J, FINGERS, HEAD_POS, HEAD_SCALE, hw, HAND_DORSAL
 
 OUT = os.path.join(HERE, 'out')
 os.makedirs(OUT, exist_ok=True)
@@ -485,6 +485,11 @@ def build_armature(B):
         b = eb.new(name)
         b.head, b.tail = Vector(h), Vector(t)
         b.roll = 0
+        # Hand and finger bones: local Z on the back of the (turned) hand, so
+        # the fingers still curl about local X toward the palm.
+        side = name[-1]
+        if side in 'RL' and (name[:-1] == 'hand' or name.startswith(('palm', 'f0', 'f1', 'f2', 'f3', 't_'))):
+            b.align_roll(Vector(HAND_DORSAL[side]))
     for name, (h, t, par, r) in B.items():
         if par:
             eb[name].parent = eb[par]
@@ -557,6 +562,21 @@ def body_weights(P, B, N=None):
             # past the edge of a part's shapes its field reads a flat 1.0:
             # fall back to the distance from its bones
             pd[:, j] = np.where(pd[:, j] > 0.99, best - 0.02, pd[:, j])
+            # A limb only owns skin within reach of its long bones. Where an arm
+            # hangs against the ribs its shapes overlap the flank, and flank skin
+            # given to the arm stretched off the ribs in a sheet when it swung.
+            if part != 'torso':
+                lb = [names[b_] for b_ in allow[part] if names[b_].startswith(('upperarm', 'forearm', 'thigh', 'shin'))]
+                if lb:
+                    lim = np.full(len(P), 1e9)
+                    for n in lb:
+                        h, t = B[n][0], B[n][1]
+                        ab = t - h; L2 = max(ab.dot(ab), 1e-12)
+                        tt = np.clip(((P - h) @ ab) / L2, 0, 1)
+                        q = P - (h + tt[:, None] * ab)
+                        lim = np.minimum(lim, np.sqrt((q * q).sum(1)) / B[n][3])
+                    # only the stretch of limb alongside the body, not the hands/feet
+                    pd[:, j] += 0.15 * smooth(1.3, 1.75, lim) * (best > 0.03)
             if N is not None:
                 facing = (N * rad).sum(1)
                 pd[:, j] += 0.08 * smooth(-0.1, -0.6, facing)
@@ -601,6 +621,45 @@ def body_weights(P, B, N=None):
                 out_w[gi, k] = ww / tot
     return out_b, out_w, names
 
+def smooth_weights(o, V, bi, bw, names, centers, radius, width=0.05, h=0.003):
+    """Diffuse the weights over the mesh (along its surface, never across a
+    gap) round the given joints, so a joint blends over a few centimetres
+    instead of a seam: hard part edges at the shoulder tore the skin open in a
+    sheet when the arm swung. Changes bi/bw in place."""
+    d = np.full(len(V), 1e9)
+    for c in centers:
+        d = np.minimum(d, np.linalg.norm(V - np.asarray(c, float), axis=1))
+    R = np.where(d < radius)[0]
+    if not len(R):
+        return
+    loc = -np.ones(len(V), int); loc[R] = np.arange(len(R))
+    E = np.zeros(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', E); E = E.reshape(-1, 2)
+    E = E[(loc[E[:, 0]] >= 0) & (loc[E[:, 1]] >= 0)]
+    e0, e1 = loc[E[:, 0]], loc[E[:, 1]]
+    cols = np.unique(bi[R][bw[R] > 0])
+    cmap = -np.ones(len(names), int); cmap[cols] = np.arange(len(cols))
+    C = len(cols)
+    W = np.zeros((len(R), C), np.float32)
+    for k in range(bi.shape[1]):
+        np.add.at(W, (np.arange(len(R)), cmap[bi[R, k]]), bw[R, k] * (cmap[bi[R, k]] >= 0))
+    W0 = W.copy()
+    # both directions, sorted by target: one reduceat per iteration
+    dst = np.concatenate([e0, e1]); src = np.concatenate([e1, e0])
+    order = np.argsort(dst, kind='stable'); dst, src = dst[order], src[order]
+    has, starts = np.unique(dst, return_index=True)
+    deg = np.bincount(dst, minlength=len(R)).astype(np.float32)[has][:, None]
+    iters = int(min(1500, (width / h) ** 2))
+    for _ in range(iters):
+        acc = np.add.reduceat(W[src], starts, axis=0)
+        W[has] = 0.5 * W[has] + 0.5 * acc / deg
+    f = smooth(radius, radius * 0.6, d[R])[:, None]                # untouched at the region's edge
+    W = W * f + W0 * (1 - f)
+    top = np.argsort(-W, 1)[:, :bi.shape[1]]
+    tw = np.take_along_axis(W, top, 1)
+    tw /= np.maximum(tw.sum(1, keepdims=True), 1e-9)
+    bi[R] = cols[top]; bw[R] = tw
+    log('smoothed weights', len(R), 'verts', C, 'bones', iters, 'iterations')
+
 def head_weights(P):
     """head-local points -> lists of (bone, weight)"""
     x, y, z = P[:, 0], P[:, 1], P[:, 2]
@@ -638,7 +697,8 @@ def head_weights(P):
         rest = 1.0
         nw = neckw[i]
         if nw > 0:
-            lst.append(('neck1' if neck1w[i] > 0.5 else 'neck0', nw * (1 if neck1w[i] > 0.5 else 1)))
+            lst.append(('neck0', nw * (1 - neck1w[i])))          # blended, not switched
+            lst.append(('neck1', nw * neck1w[i]))
         j = jaw[i]
         if j > 0.001:
             if tongue[i]:
@@ -825,6 +885,9 @@ def head_colors(P):
         lines.append([HSC.hit((gx, -0.3, gz), (0, 1, 0), 0.4) for gx, gz in g])
         ns = head.neck_seam(sg)
         lines.append([HSC.hit((nx, -0.3, nz), (0, 1, 0), 0.4) for nx, nz in ns])
+        # the jaw cut under each cheek flap: its torn rim shows when the flap lifts
+        jx = np.linspace(sg * 0.028, sg * (head.hinge_x(sg) - 0.004), 24)
+        lines.append([HSC.hit((jx_, -0.3, float(head.jaw_z(np.array([jx_]))[0])), (0, 1, 0), 0.4) for jx_ in jx])
     lines = [[p for p in L if p is not None] for L in lines]
     sd = polyline_dist(P, lines)
     c = lerp(c, RAW, 0.7 * np.exp(-(sd / 0.006) ** 2))
@@ -963,6 +1026,8 @@ def build():
     g = BS.grad(BV)
     BN = g / np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]
     bi, bw, names = body_weights(BV, B, BN)
+    joints = [J['shoulderR'], J['shoulderL'], J['hipR'], J['hipL'], J['neck0'], J['clavR'], J['clavL']]
+    smooth_weights(body_o, BV, bi, bw, names, joints, 0.32, width=0.10, h=0.0042 if QUICK else 0.0028)
     assign_arrays(body_o, bi, bw, names)
     top = np.array(names)[bi[:, 0]]
     bristles, roots = build_bristles(body_o, top)
