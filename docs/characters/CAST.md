@@ -423,8 +423,14 @@ poses, dripping), `02_face_studies.jpg` (early faces), `03_heads_A-D.jpg`
 head on two full bodies). Still to draw: a turnaround with a 1.75 m human for
 scale, and the hand on a door frame.
 
-**Forbidden:** jump-scare screams, running, a visible tongue or open-mouth
-roar (the grin stays stitched), gore beyond the drip. It's patient, not frantic.
+**Scares, kills and gore (owner, 2026-12-04, replaces the old "forbidden"
+list).** The owner wants it **terrifying**: real jumpscares, brutal catches,
+gut-ripping kills and **realistic blood**. Between scares it stays patient
+(it leans, waits and arrives in jumps, and is never seen moving in light), so
+that the scares land hard. When it catches you, everything it held back comes
+out at once. The full build (model, animation, scares, kills, blood, sound) is
+in [CREATURE_BUILD.md](CREATURE_BUILD.md). Still never: running in open view
+for no reason, or showing it in full, flat light before E5.
 
 ---
 

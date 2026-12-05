@@ -19,3 +19,6 @@ assets-src/**/*.wav
 
 # Showcase video builds (tools/showcase/make.sh)
 tools/showcase/out/
+
+# Creature build output (tools/creature/build.py)
+tools/creature/out/

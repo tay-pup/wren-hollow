@@ -37,6 +37,18 @@ updating it and pushing.** Local sessions: `git pull` first.
   - **Showcase video tooling** (`tools/showcase/`, see Things to know).
 
 ## Do next, in this order
+0. **THE OWNER'S NEW ORDER (2026-12-04): ROADMAP.md, the starred section.**
+   C1 the creature (everything) -> C2 the people -> C3 camera, acting, world
+   look -> then the game, with a new opening (wake in the house to a ringing
+   phone; Mom says take out the trash; real bag and lid physics) and a story
+   rewrite. **C1 is in progress:** spec in docs/characters/CREATURE_BUILD.md,
+   model scripted in Blender 5.0 (tools/creature/build.py, headless, about
+   1 minute with renders; output in tools/creature/out/, git-ignored). Step 1
+   blockout is done and was sent to the owner. Next in step 1/2: wider jaw and
+   cheeks, deeper nose slits, stitches on the seam and grin corners, flared
+   neck (compare against sheet 3B), then the rig and the sheet poses, then baked
+   textures. Open questions for the owner in CREATURE_BUILD.md section 6.
+   The items below wait until C1-C3 are done, except where they are part of them.
 1. **V2, real lamps and light** (ENGINE.md §7.1, progress in §7.4). **Lamp color
    is done** (2026-12-04): street lamps are mercury vapor (cold blue-green white),
    porches warm incandescent, one palette in `LightManager.js` `LAMP_COLOR`.

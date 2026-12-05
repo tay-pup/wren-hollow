@@ -117,7 +117,24 @@ fog culling). A photometric handheld flashlight. Quadtree terrain with a
 procedural mountain range. The woods take you (an out-of-bounds hunt with no
 UI).
 
-### P1.5 — Engine v3 ⏭ *(next; requested 2026-12-04; [ENGINE.md §7](docs/engine/ENGINE.md))*
+### ★ The owner's order from here (2026-12-04) — this overrides the phase order below
+1. **C1, the creature: everything about it.** Model built as close to the
+   owner's concept sheets as possible, materials, rig, animation, behaviour,
+   terrifying jumpscares, brutal kills, realistic blood, horrifying sound. Spec:
+   [CREATURE_BUILD.md](docs/characters/CREATURE_BUILD.md). Nothing else until
+   it's done.
+2. **C2, the people.** Models, voices, animation, eyes, hair, hats and
+   accessories (this is V8 and decision D1).
+3. **C3, camera, acting and the world's look.** The rest of Engine v3 (V2's
+   remaining steps, V3–V6, V9).
+4. **Then the game.** The current opening is **scrapped** and much of the story
+   rewritten. The new start: **inside our small house, waking to a phone that
+   rings until we pick it up**; that's where the game begins. Mom reminds us to
+   take out the trash, and we do it, with realistic bag grabbing, a can with a
+   removable lid and decent physics (V7). The rewrite of E1 and the bible comes
+   with this step.
+
+### P1.5 — Engine v3 *(requested 2026-12-04; [ENGINE.md §7](docs/engine/ENGINE.md); V1 and V2 step 1 done, the rest now runs inside C2–C3 above)*
 A real engine to build every episode on: shadows, real lamps and bounce light,
 wind with moving branches and grass, power lines, particles, weather, movement
 and prop physics, and the character/face builder with clothes and accessories.
