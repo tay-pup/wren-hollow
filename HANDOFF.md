@@ -39,7 +39,7 @@ updating it and pushing.** Local sessions: `git pull` first.
 ## Do next, in this order
 1. **V2, real lamps and light** (ENGINE.md §7.1, progress in §7.4). **Lamp color
    is done** (2026-12-04): street lamps are mercury vapor (cold blue-green white),
-   porches warm incandescent, one palette in  .
+   porches warm incandescent, one palette in `LightManager.js` `LAMP_COLOR`.
    **Ask the owner if they like it** (before/after sent). Next: modeled
    fixtures, light profiles, clustered lights, AO, probes, AgX tonemap.
 2. **3D models** (owner approved, 2026-12-04): vendor three's `GLTFLoader`, add
