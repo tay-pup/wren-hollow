@@ -37,10 +37,11 @@ updating it and pushing.** Local sessions: `git pull` first.
   - **Showcase video tooling** (`tools/showcase/`, see Things to know).
 
 ## Do next, in this order
-1. **V2, real lamps and light** (ENGINE.md §7.1). First thing: the owner
-   **dislikes the bright yellow lamp color**. Rethink color and intensity from
-   real night photos (sodium, mercury-vapor, incandescent porch bulbs; see
-   REFERENCES.md §1). Then modeled fixtures, light profiles, AO, probes.
+1. **V2, real lamps and light** (ENGINE.md §7.1, progress in §7.4). **Lamp color
+   is done** (2026-12-04): street lamps are mercury vapor (cold blue-green white),
+   porches warm incandescent, one palette in  .
+   **Ask the owner if they like it** (before/after sent). Next: modeled
+   fixtures, light profiles, clustered lights, AO, probes, AgX tonemap.
 2. **3D models** (owner approved, 2026-12-04): vendor three's `GLTFLoader`, add
    a textured material path that still uses our lighting and shadows, then
    bring in CC0 models (Poly Haven, Kenney, Quaternius) for houses, interiors

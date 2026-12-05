@@ -10,6 +10,16 @@ const FLASH_DIM = new THREE.Color(1.0, 0.58, 0.28);
 // Owns every light in the world. Lamps are plain data; each frame the nearest
 // N lit lamps are packed into uniform arrays shared by every lit material.
 // Lamps beyond N still render cones and halos through LampFX.
+// Lamp colors (V2). 1996 small-town lighting: street and yard lamps are
+// mercury vapor (cold blue-green white); porches are incandescent bulbs, warm
+// but not saturated. Orange sodium is gone: under the tonemap it went yellow
+// (owner, 2026-12-04). Change the look here, not in the builders.
+export const LAMP_COLOR = {
+  mercury: '#c9e6dd',
+  porch: '#ffc994',
+  lantern: '#ffc890',
+};
+
 export class LightManager {
   constructor() {
     this.lamps = [];
@@ -50,7 +60,7 @@ export class LightManager {
   }
 
   addLamp({
-    position, color = 0xffa45c, intensity = 26, range = 17,
+    position, color = LAMP_COLOR.mercury, intensity = 26, range = 17,
     direction = new THREE.Vector3(0, -1, 0), outer = 1.0, inner = 0.35,
     group = null, kind = 'street', cone = true, halo = 1, on = true,
   }) {

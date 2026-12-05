@@ -442,3 +442,22 @@ wire shadows (with V4), PCSS-style penumbra on Ultra.
 snowing Alder Street with camera glides between pages, a passing car whose
 headlights cast shadows, an episode page of VHS tapes, and VHS on-screen-display
 title cards before an episode. Notes on the references: `docs/art/REFERENCES.md` §2.
+
+### 7.4 V2 progress: real lamps and light (started 2026-12-04)
+**Step 1, lamp color (done).** The owner disliked the bright yellow lamps. They
+were orange sodium (`#ffa45c`), and ACES pushes bright oranges toward yellow, so
+the hot cores and fog domes read yellow. Now, from one palette
+(`LAMP_COLOR` in `render/LightManager.js`):
+- **Street and yard lamps: mercury vapor** `#c9e6dd`, a cold blue-green white.
+  It's right for a small town in 1996 (sodium was still replacing it) and it
+  matches the owner's photos: a cold grey scene with small warm points.
+- **Porch bulbs: incandescent** `#ffc994`, warm but less saturated than before.
+- Lit windows stay warm (interiors are incandescent; TVs stay blue).
+
+Intensities are unchanged. Checked on every tier (title street, the welfare walk,
+the ridge). The far town lights take their color from the lamps.
+
+**Still to do in V2, in order:** modeled fixtures (cobra-head heads with an
+emissive lens, porch globes, bare bulbs), light profiles (IES-style falloff per
+fixture), more lamps through clustered lighting, AO, district probes, AgX
+tonemap and auto-exposure. AgX also fixes the orange→yellow hue shift for good.

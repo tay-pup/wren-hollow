@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SURF } from '../../render/GeometryBuilder.js';
+import { LAMP_COLOR } from '../../render/LightManager.js';
 
 // Cast-iron street lamp with a curved arm and hexagonal shade.
 // (dx, dz) is the unit direction the arm reaches out over the street.
@@ -26,7 +27,7 @@ export function buildStreetLamp(b, { x, y, z, dx, dz }, ctx) {
   ctx.colliders.addCircle(x, z, 0.3, y - 1, y + top, 'lamp');
   return ctx.lights.addLamp({
     position: new THREE.Vector3(hx, hy - 0.72, hz),
-    color: '#ffa45c', intensity: 26, range: 17, outer: 1.0, inner: 0.35,
+    color: LAMP_COLOR.mercury, intensity: 26, range: 17, outer: 1.0, inner: 0.35,
     cone: true, halo: 1, kind: 'street', group: ctx.group,
   });
 }

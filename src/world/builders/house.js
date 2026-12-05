@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SURF } from '../../render/GeometryBuilder.js';
+import { LAMP_COLOR } from '../../render/LightManager.js';
 
 const SIDING = ['#56665a', '#7b7461', '#4f5a66', '#6e5a4a', '#8a8577', '#3f4a45', '#6a4e45', '#5d5f6e', '#77705e'];
 const TRIM = ['#cfc8b8', '#b9b4a6', '#2b2b2d', '#d8d2c2'];
@@ -168,7 +169,7 @@ export function buildHouse(b, rng, { x, y, z, rot, lots }, ctx) {
   if (porchOn) {
     porchLamp = ctx.lights.addLamp({
       position: toWorld(...lampLocal),
-      color: '#ffb46e', intensity: 3.2, range: 8, outer: null, cone: false, halo: 0.45,
+      color: LAMP_COLOR.porch, intensity: 3.2, range: 8, outer: null, cone: false, halo: 0.45,
       kind: 'porch', group: ctx.group,
     });
   }
