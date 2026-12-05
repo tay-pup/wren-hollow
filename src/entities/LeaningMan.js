@@ -48,6 +48,9 @@ export class LeaningMan extends Entity {
     this.anim.lean = lean;
     this.anim.leanSide = leanSide;
     this.faceTarget(this.game.player.position, true);
+    // Place the model now: a quest timer can call this after the entity update.
+    this.object.position.copy(this.position);
+    this.object.rotation.y = this.yaw;
     this.game.bus.emit('stalker:appear', { mode, position: this.position });
   }
 
@@ -168,13 +171,16 @@ export class LeaningMan extends Entity {
 
     if (this.mode === 'watch' || this.mode === 'peek') {
       this.faceTarget(g.player.position);
-      if (this.hold) return;
-      if (this.beamed && this.mode === 'peek') this.anim.lean = 0;
-      const spooked = this.seenTime > (this.mode === 'peek' ? 1.2 : 2.2) || this.distance < 11 || this.litTime > 0.4;
-      if (spooked && this.unseenTime > 0.25) this.hide(this.hunting ? 30 : 0);
-      // Left behind: a peek only matters while you're near enough to notice it.
-      else if (this.distance > 55 && this.unseenTime > 1) this.hide(this.hunting ? 20 : 0);
-      else if (this.modeTime > 40 && !this.observed) this.hide(20);
+      // A held (scripted) appearance stays put, but still falls through to the
+      // pose and transform sync below; returning here drew it at the origin.
+      if (!this.hold) {
+        if (this.beamed && this.mode === 'peek') this.anim.lean = 0;
+        const spooked = this.seenTime > (this.mode === 'peek' ? 1.2 : 2.2) || this.distance < 11 || this.litTime > 0.4;
+        if (spooked && this.unseenTime > 0.25) this.hide(this.hunting ? 30 : 0);
+        // Left behind: a peek only matters while you're near enough to notice it.
+        else if (this.distance > 55 && this.unseenTime > 1) this.hide(this.hunting ? 20 : 0);
+        else if (this.modeTime > 40 && !this.observed) this.hide(20);
+      }
     } else if (this.mode === 'approach' || this.mode === 'chase') {
       const frozen = !this.lethal && this.observed && (this.lit || this.distance < 7);
       if (this.litTime > 1.6 && !this.lethal) this.setMode('flee');

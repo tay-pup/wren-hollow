@@ -16,3 +16,6 @@ node_modules/
 # storage or Git LFS, not plain git (see docs/systems/VOICE.md §3).
 assets-src/voice/**/*.wav
 assets-src/**/*.wav
+
+# Showcase video builds (tools/showcase/make.sh)
+tools/showcase/out/

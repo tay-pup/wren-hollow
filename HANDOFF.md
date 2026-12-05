@@ -34,6 +34,7 @@ updating it and pushing.** Local sessions: `git pull` first.
     the episode starts. `ui/TitleScreen.js`, `content/episodes.js`.
   - **`docs/art/REFERENCES.md`:** notes on the owner's Fears to Fathom clips
     (what we take vs. what stays ours) and the **3D model policy and ledger**.
+  - **Showcase video tooling** (`tools/showcase/`, see Things to know).
 
 ## Do next, in this order
 1. **V2, real lamps and light** (ENGINE.md §7.1). First thing: the owner
@@ -66,6 +67,27 @@ updating it and pushing.** Local sessions: `git pull` first.
    D3 (release model). ROADMAP §2.
 
 ## Things to know
+- **Showcase video (2026-12-04):** `bash tools/showcase/make.sh` records a
+  2-minute tour from the real game (title, menus, VHS cards, porch, blackout,
+  welfare walk, Ruth's door and the leaning man, the ridge) in headless Chrome
+  on Ultra, frame-exact at 30 fps, and mixes the audio offline from the game's
+  own sound files using a log of every `play`/`setLoop`. Output goes to
+  `tools/showcase/out/` (git-ignored): a 5 Mbps mp4 and a ~27 MB phone copy
+  (the phone upload limit is 30 MiB). The scripted route is `director.js`;
+  rerun after big changes to get a fresh video. No voices (nothing recorded)
+  and no music (no soundtrack yet), so it has subtitles only.
+- **Bug found and fixed while filming:** a `hold` appearance of the leaning man
+  (the Ruth's-door reveal) returned before its transform sync, so it was drawn
+  at the world origin: **the reveal showed nothing** since the opening rewrite.
+  Fixed in `LeaningMan.update` (and `appearAt` now places the model at once).
+- **Seen while filming, not fixed (for V2 and the creature rebuild):**
+  - From the knock spot, a **tree stands between the player and the creature**
+    by the pole, and the placeholder is near-black (`#0b0b0d`), so in this fog
+    it barely reads at 17 m. The video walks the player to ~10 m. Move the
+    spawn, or make sure the new model reads in the beam.
+  - The flashlight **blows out pale surfaces under ~3 m** (Ruth's door at the
+    knock distance becomes a white glow) and, aimed level in fog, makes a big
+    soft white blob in the middle of the view. Look at it in V2/V5.
 - **The creature has a new design: the owner's own concept art** (2026-12-04,
   sheets in `docs/art/creature/`, all drawn by the owner). Horned, three pale
   eyes, a stitched toothed grin, ashen bristled skin, arms past the knees, long
