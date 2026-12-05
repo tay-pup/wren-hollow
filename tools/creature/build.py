@@ -132,8 +132,9 @@ def lerp(a, b, t):
 # ===========================================================================
 # 1. Sculpt and mesh.
 def build_head():
-    S, surf = head.sculpt()
     h = 0.0019 if QUICK else 0.0013
+    head.CUT_HALF = 1.1 * h          # two cells wide: the flaps still part, nothing gapes
+    S, surf = head.sculpt()
     v, q = S.mesh(h, lo=(-0.23, -0.2, -0.40), hi=(0.23, 0.2, 0.2))
     log('head mesh', len(v), 'verts')
     o = new_mesh('head', hw(v), q)
@@ -890,9 +891,10 @@ def head_colors(P):
         lines.append([HSC.hit((jx_, -0.3, float(head.jaw_z(np.array([jx_]))[0])), (0, 1, 0), 0.4) for jx_ in jx])
     lines = [[p for p in L if p is not None] for L in lines]
     sd = polyline_dist(P, lines)
-    c = lerp(c, RAW, 0.7 * np.exp(-(sd / 0.006) ** 2))
-    c = lerp(c, DARK, 0.92 * np.exp(-(sd / 0.0028) ** 2))
-    wet = np.maximum(wet, 0.6 * np.exp(-(sd / 0.004) ** 2))
+    # closed, the cuts are healed-over scars: a thin dark line, dry. The raw
+    # flesh is only on the cut walls and inside, seen when the face opens.
+    c = lerp(c, DARK, 0.85 * np.exp(-(sd / 0.0022) ** 2))
+    c = lerp(c, c * 0.8, np.exp(-(sd / 0.006) ** 2))
     # carved surfaces (mouth, cuts, sockets) lie inside the bare head: colour by depth
     carve = -HBASE.eval(P)
     inner = (carve > 0.0025) & (ax < 0.125) & (z > -0.27) & (z < -0.035) & (y > head.YM - 0.01)
@@ -902,13 +904,15 @@ def head_colors(P):
     # meat deeper in, the throat going black
     blot = 0.5 + 0.5 * np.sin(x * 310 + np.sin(z * 220) * 2.0) * np.sin(z * 270 + y * 190)
     meat = lerp(FLESH * 1.6, BLOOD * 0.9, blot)
-    mc = lerp(lerp(GUM * 1.4, meat, smooth(0.0, 0.25, depth)), BLOOD * 0.25, smooth(0.45, 1.0, depth))
+    # the rim of the teeth window is dark, dry lip skin; the meat starts inside
+    lip = ASH * 0.45
+    mc = lerp(lerp(lip, meat, smooth(0.08, 0.3, depth)), BLOOD * 0.25, smooth(0.45, 1.0, depth))
     mc = lerp(mc, mc * 0.25, smooth(-0.15, -0.24, z) * smooth(0.0, 0.04, y))     # down the throat
     c = np.where(inner[:, None], mc, c)
-    wet = np.where(inner, 1.0, wet)
+    wet = np.where(inner, smooth(0.06, 0.25, depth), wet)
     # the gums between the lower teeth: dark gaps (the roots show)
     # drips from the teeth, down the chin into the neck seams
-    for dx, w, ln in ((-0.034, 0.0045, 0.12), (-0.012, 0.0035, 0.06), (0.03, 0.0045, 0.14), (0.045, 0.003, 0.05)):
+    for dx, w, ln in ():             # (no drips on the closed face: the owner, 2026-12-05)
         xx = x - dx - 0.0025 * np.sin(z * 90 + dx * 50)
         m = (np.abs(xx) < w * (1 - 0.5 * smooth(head.WIN_BOT, head.WIN_BOT - ln, z))) & (z < head.WIN_BOT + 0.004) & (z > head.WIN_BOT - ln) & (y < -0.03)
         c = np.where(m[:, None], lerp(c, BLOOD, 0.92), c)

@@ -155,7 +155,8 @@ export class Renderer {
     const style = s.get('style');
     const retro = style === 'retro';
     const base = s.get('renderScale') * (s.get('dynamicRes') ? this.dynScale : 1);
-    const scale = retro ? Math.min(base, 0.34) : base;
+    // Supersampling (Ultra's renderScale > 1) stops at 2x per screen pixel.
+    const scale = retro ? Math.min(base, 0.34) : Math.min(base, 2 / dpr);
     const sw = Math.max(2, Math.round(w * dpr * scale));
     const sh = Math.max(2, Math.round(h * dpr * scale));
     const filter = retro ? THREE.NearestFilter : THREE.LinearFilter;

@@ -70,6 +70,8 @@ function makeMaterial(lights, src, lod) {
   const name = src.name || '';
   const occ = src.aoMap;
   if (src.map) src.map.colorSpace = THREE.SRGBColorSpace;
+  // Ultra: sharp at grazing angles (the arms and the face in profile).
+  if (lod === 0) for (const t of [src.map, src.normalMap, occ]) if (t) t.anisotropy = 8;
   const mat = createCreatureMaterial(lights, {
     map: src.map,
     normal: src.normalMap,

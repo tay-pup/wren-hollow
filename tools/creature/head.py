@@ -181,6 +181,9 @@ def hollow(S):
         return np.maximum(B.eval(P) + FLAP_SKIN, region)
     S.custom(fn, (-0.125, -0.2, HOLLOW_BOT - 0.03), (0.125, 0.04, -0.01), k=0.006, sub=True)
 
+CUT_HALF = 0.0015      # half-width of the tear cuts: as thin as the mesh allows,
+                       # so the face closes to hairline scars (build.py sets it)
+
 def tears(S, surf):
     """the tear lines, cut clean through the flaps into the hollow: the grin
     cut on each side, and the two lines down the chin"""
@@ -195,13 +198,13 @@ def tears(S, surf):
             ax = x * sg
             gz = np.interp(x, g[o, 0], g[o, 1])
             yf = np.interp(x, g[o, 0], gy[o])
-            return np.maximum.reduce([np.abs(z - gz) - 0.0024, lo_x - ax, ax - hi_x, y - np.minimum(yf + 0.05, 0.03)])
+            return np.maximum.reduce([np.abs(z - gz) - CUT_HALF, lo_x - ax, ax - hi_x, y - np.minimum(yf + 0.05, 0.03)])
         S.custom(grin_fn, (min(sg * lo_x, sg * hi_x) - 0.01, -0.2, -0.13), (max(sg * lo_x, sg * hi_x) + 0.01, 0.06, 0.0), k=0.001, sub=True)
         cy = np.array([surf.y(sg * split_x(z), z) for z in zz])
         def chin_fn(P, sg=sg, cy=cy):
             x, y, z = P[:, 0], P[:, 1], P[:, 2]
             yf = np.interp(z, zz, cy)
-            return np.maximum.reduce([np.abs(x - sg * split_x(z)) - 0.0022, HOLLOW_BOT + 0.004 - z, z - (BITE_Z - 0.002),
+            return np.maximum.reduce([np.abs(x - sg * split_x(z)) - CUT_HALF, HOLLOW_BOT + 0.004 - z, z - (BITE_Z - 0.002),
                                       y - np.minimum(yf + 0.05, 0.03)])
         xs_ = np.linspace(sg * 0.026, sg * (hinge_x(sg) - 0.004), 30)
         o2 = np.argsort(xs_)
@@ -210,7 +213,7 @@ def tears(S, surf):
             x, y, z = P[:, 0], P[:, 1], P[:, 2]
             ax = x * sg
             yf = np.interp(x, xs_[o2], jy[o2])
-            return np.maximum.reduce([np.abs(z - jaw_z(x)) - 0.0024, split_x(z) - 0.002 - ax, ax - (hinge_x(sg) - 0.004),
+            return np.maximum.reduce([np.abs(z - jaw_z(x)) - CUT_HALF, split_x(z) - 0.002 - ax, ax - (hinge_x(sg) - 0.004),
                                       y - np.minimum(yf + 0.05, 0.03)])
         S.custom(jaw_fn, (min(sg * 0.02, sg * 0.12) - 0.01, -0.2, JAW_CREASE - 0.01), (max(sg * 0.02, sg * 0.12) + 0.01, 0.06, -0.03), k=0.001, sub=True)
         S.custom(chin_fn, (sg * 0.033 - 0.012, -0.2, HOLLOW_BOT - 0.01), (sg * 0.033 + 0.012, 0.05, BITE_Z + 0.01), k=0.001, sub=True)
