@@ -330,6 +330,12 @@ export function buildFruitport(world, ctx) {
     if (c >= 21 && c <= 24) return rng.chance(0.2) ? (h < 14 ? 'yard_pine' : pine()) : bare();
     return rng.chance(0.15) ? pine() : bare();
   };
+  // The lidar was flown leaf-off: pines and hemlocks stop most pulses, bare hardwoods few.
+  const kindByLidar = (ev, c, h) => {
+    if (ev >= 0.8) return h < 12 && (c >= 21 && c <= 24) ? 'yard_pine' : `pine_${Math.min(3, Math.max(0, Math.round((h - 13) / 2.5)))}`;
+    if (c === 90 && rng.chance(0.1)) return 'snag';
+    return h < 11.5 ? 'bare_b' : h < 14.5 ? rng.pick(['bare_a', 'bare_b']) : rng.pick(['bare_a', 'bare_c']);
+  };
   const plant = (id, x, z, h) => {
     const sc = Math.min(2.1, Math.max(0.35, h / BASE[id]));
     world.place(id, x, world.heightAt(x, z) - 0.2, z, rng.float(0, 6.28), sc, rng.float(0.8, 1.15));
@@ -354,7 +360,7 @@ export function buildFruitport(world, ctx) {
       const x = real.x[i] / 10, z = real.z[i] / 10, h = real.h[i] / 4;
       if (Math.hypot(x, z) > TR) continue;
       if (occupied(x, z, 0.8)) continue;
-      plant(kindFor(map.coverAt(x, z), h), x, z, h);
+      plant(real.e && real.e[i] < 255 ? kindByLidar(real.e[i] / 254, map.coverAt(x, z), h) : kindFor(map.coverAt(x, z), h), x, z, h);
       const k = tkey(x, z);
       let l = trunks.get(k);
       if (!l) trunks.set(k, (l = []));
@@ -374,10 +380,10 @@ export function buildFruitport(world, ctx) {
           else plant('bare_b', x, z, Math.max(4, cv + rng.float(0, 2)));
           continue;
         }
-        if (!rng.chance(0.42 * FILL)) continue;
+        if (!rng.chance((real.e ? 0.16 : 0.42) * FILL)) continue;   // with the lidar, only young understory
         if (nearTrunk(x, z, 2.6)) continue;
         if (map.nearestRoad(x, z, {}, near).d < 1.5 || occupied(x, z, 1.2)) continue;
-        plant(kindFor(map.coverAt(x, z), cv), x, z, cv * rng.float(0.45, 0.85));
+        plant(kindFor(map.coverAt(x, z), cv), x, z, cv * (real.e ? rng.float(0.25, 0.5) : rng.float(0.45, 0.85)));
       }
     }
   }

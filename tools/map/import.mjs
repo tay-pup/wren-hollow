@@ -507,18 +507,25 @@ if (fs.existsSync(LIDAR)) {
     source: 'USGS 3DEP 1 m lidar DEM, MI_Muskegon_2015 (bare earth, April 2016)' };
   console.log(`lidar core ${dnx} x ${dnz} @ 1 m (x ${dx0}..${dx0 + dnx}, z ${dz0}..${dz0 + dnz}); relief ${dlo.toFixed(2)} .. ${dhi.toFixed(2)} m; holes ${holes}; ${(fs.statSync(path.join(OUT, 'detail.i16.gz')).size / 1e6).toFixed(1)} MB`);
 }
-// ---- the trees of the core (tools/map/fetch_chm.mjs) -------------------------------------
-// Meta/WRI's 1 m canopy height map, resampled onto the lidar core's 1 m grid. Every crown
+// ---- the trees of the core -----------------------------------------------------------------
+// Best: the 2016 lidar point cloud itself (tools/map/import_lpc.mjs → source/lpc/grid.bin):
+// the highest laser hit above the bare earth in every 1 m cell, buildings masked out by
+// their footprints, and per crown how much of the leaf-off canopy stopped the pulses
+// (evergreens stop most, bare hardwoods few). Fallback: Meta/WRI's 1 m canopy height
+// map (tools/map/fetch_chm.mjs), resampled onto the lidar core's 1 m grid. Every crown
 // is a local peak of the (lightly smoothed) canopy: its position, its height, and its
 // crown radius (how far out the canopy stays above half the peak). Peaks on roads, in
 // buildings or in water are dropped. Written as trees.bin.gz: Int16 x and z (decimetres),
-// Uint8 height (quarter metres) and crown radius (decimetres), as four arrays in a row;
+// Uint8 height (quarter metres), crown radius (decimetres) and evergreen-ness (0..255,
+// lidar only; 255 = unknown), as five arrays in a row;
 // and canopy.u8.gz: the smoothed canopy height (whole metres) on a 2 m grid, which the
 // game uses for the understory and the forest floor.
 const CHMJ = path.join(SRC, 'chm', 'chm_core.json');
-if (map.detail && fs.existsSync(CHMJ)) {
-  const J = JSON.parse(fs.readFileSync(CHMJ, 'utf8'));
-  const C = fs.readFileSync(path.join(SRC, 'chm', 'chm_core.bin'));
+const LPCJ = path.join(SRC, 'lpc', 'grid.json');
+const useLPC = fs.existsSync(LPCJ);
+if (map.detail && (useLPC || fs.existsSync(CHMJ))) {
+  const J = useLPC ? null : JSON.parse(fs.readFileSync(CHMJ, 'utf8'));
+  const C = useLPC ? null : fs.readFileSync(path.join(SRC, 'chm', 'chm_core.bin'));
   const RM = 6378137;
   const D = map.detail, N = D.nx, NZ = D.nz;
   const chmAt = (x, z) => {
@@ -540,15 +547,36 @@ if (map.detail && fs.existsSync(CHMJ)) {
       for (let s = 0; s <= L; s += 0.5) for (let o = -hw; o <= hw; o += 0.5) mark(ax + (bx - ax) * s / L + nx * o, az + (bz - az) * s / L + nz * o);
     }
   }
+  const roof = new Uint8Array(N * NZ);     // building footprints plus a metre: their roofs aren't trees
   for (const b of houses) {
     const [cx, cz, w, d, face] = b, fx = Math.cos(face), fz = Math.sin(face);
-    for (let a = -d / 2 - 0.5; a <= d / 2 + 0.5; a += 0.5) for (let c = -w / 2 - 0.5; c <= w / 2 + 0.5; c += 0.5) mark(cx + fx * a - fz * c, cz + fz * a + fx * c);
+    for (let a = -d / 2 - 1; a <= d / 2 + 1; a += 0.5) for (let c = -w / 2 - 1; c <= w / 2 + 1; c += 0.5) {
+      const x = cx + fx * a - fz * c, z = cz + fz * a + fx * c;
+      const i = Math.floor(x - D.x0), j = Math.floor(z - D.z0);
+      if (i >= 0 && j >= 0 && i < N && j < NZ) { roof[j * N + i] = 1; if (Math.abs(a) <= d / 2 + 0.5 && Math.abs(c) <= w / 2 + 0.5) blocked[j * N + i] = 1; }
+    }
   }
-  // the canopy on the 1 m grid, smoothed once with a 3x3 box (crowns, not pixels)
+  // the canopy on the 1 m grid
   let G = new Float32Array(N * NZ);
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < N; i++) {
-    const x = D.x0 + i + 0.5, z = D.z0 + j + 0.5;
-    G[j * N + i] = coverAt(nlcd, LON0 + x / M_LON, LAT0 - z / M_LAT) === 11 ? 0 : chmAt(x, z);
+  let HIT = null, ALL = null, RAW = null;
+  if (useLPC) {
+    const L = fs.readFileSync(path.join(SRC, 'lpc', 'grid.bin'));
+    const top = new Uint16Array(L.buffer.slice(L.byteOffset, L.byteOffset + N * NZ * 2));
+    HIT = L.subarray(N * NZ * 2, N * NZ * 3); ALL = L.subarray(N * NZ * 3, N * NZ * 4);
+    RAW = new Float32Array(N * NZ);
+    for (let k = 0; k < N * NZ; k++) RAW[k] = roof[k] ? 0 : top[k] / 100;
+    // the highest hit within 3x3: closes the gaps between laser spots (about 3 per m²)
+    for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i;
+      let m = 0;
+      for (let b = -N; b <= N; b += N) for (let a = -1; a <= 1; a++) m = Math.max(m, RAW[k + b + a]);
+      G[k] = m;
+    }
+  } else {
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < N; i++) {
+      const x = D.x0 + i + 0.5, z = D.z0 + j + 0.5;
+      G[j * N + i] = coverAt(nlcd, LON0 + x / M_LON, LAT0 - z / M_LAT) === 11 ? 0 : chmAt(x, z);
+    }
   }
   const box = (A) => {
     const B = new Float32Array(A.length);
@@ -564,7 +592,7 @@ if (map.detail && fs.existsSync(CHMJ)) {
   };
   const S = box(G);
   // crown peaks: highest within a radius that grows with the tree (ties go to the first)
-  const tx = [], tz = [], th = [], tr = [];
+  const tx = [], tz = [], th = [], tr = [], te = [];
   const DIRS = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
   for (let j = 4; j < NZ - 4; j++) for (let i = 4; i < N - 4; i++) {
     const k = j * N + i, h = S[k];
@@ -577,6 +605,19 @@ if (map.detail && fs.existsSync(CHMJ)) {
       if (v > h || (v === h && (b < 0 || (b === 0 && a < 0)))) { peak = false; break; }
     }
     if (!peak) continue;
+    // lidar: a crown is many hits; a wire or a pole is a few in a line
+    let ever = 255;
+    if (useLPC) {
+      let hits = 0, h1 = 0, a1 = 0;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+        if (a * a + b * b > 5) continue;
+        const kk = k + b * N + a;
+        if (RAW[kk] > 0) hits++;
+        h1 += HIT[kk]; a1 += ALL[kk];
+      }
+      if (hits < 6) continue;
+      ever = a1 ? Math.round(Math.min(1, h1 / a1) * 254) : 254;
+    }
     let rs = 0;
     for (const [dx, dz] of DIRS) {
       let r = 1, last = h;
@@ -590,14 +631,15 @@ if (map.detail && fs.existsSync(CHMJ)) {
       rs += r;
     }
     tx.push(Math.round((D.x0 + i + 0.5) * 10)); tz.push(Math.round((D.z0 + j + 0.5) * 10));
-    th.push(Math.min(255, Math.round(Math.max(h, G[k]) * 4))); tr.push(Math.min(255, Math.round(rs / 8 * 10)));
+    th.push(Math.min(255, Math.round(Math.max(h, G[k]) * 4))); tr.push(Math.min(255, Math.round(rs / 8 * 10))); te.push(ever);
   }
   const n = tx.length;
-  const tb = Buffer.alloc(n * 6);
+  const tb = Buffer.alloc(n * 7);
   Buffer.from(Int16Array.from(tx).buffer).copy(tb, 0);
   Buffer.from(Int16Array.from(tz).buffer).copy(tb, n * 2);
   Buffer.from(Uint8Array.from(th).buffer).copy(tb, n * 4);
   Buffer.from(Uint8Array.from(tr).buffer).copy(tb, n * 5);
+  Buffer.from(Uint8Array.from(te).buffer).copy(tb, n * 6);
   fs.writeFileSync(path.join(OUT, 'trees.bin.gz'), zlib.gzipSync(tb, { level: 9 }));
   // the canopy on a 2 m grid, for the understory and the forest floor
   const cn = N / 2, cz = NZ / 2, can = new Uint8Array(cn * cz);
@@ -606,9 +648,19 @@ if (map.detail && fs.existsSync(CHMJ)) {
     can[j * cn + i] = Math.min(255, Math.round((S[k] + S[k + 1] + S[k + N] + S[k + N + 1]) / 4));
   }
   fs.writeFileSync(path.join(OUT, 'canopy.u8.gz'), zlib.gzipSync(Buffer.from(can.buffer), { level: 9 }));
-  map.trees = { file: 'trees.bin.gz', count: n, layout: 'Int16 x dm[n], Int16 z dm[n], Uint8 height /4 m[n], Uint8 crown radius dm[n]',
+  map.trees = { file: 'trees.bin.gz', count: n, layout: 'Int16 x dm[n], Int16 z dm[n], Uint8 height /4 m[n], Uint8 crown radius dm[n], Uint8 evergreen 0..254 (255 unknown)[n]',
     canopy: { file: 'canopy.u8.gz', x0: D.x0, z0: D.z0, nx: cn, nz: cz, cell: 2, units: 'metres' },
-    source: 'Meta/WRI global canopy height 1 m v1 (Tolan et al. 2024, CC BY 4.0); crowns found by import.mjs' };
+    source: useLPC ? 'USGS 3DEP lidar point cloud MI_16CountiesFEMA2015 (April 2016, public domain); crowns found by import.mjs'
+      : 'Meta/WRI global canopy height 1 m v1 (Tolan et al. 2024, CC BY 4.0); crowns found by import.mjs' };
+  if (useLPC) {
+    const byClass = {};
+    for (let t = 0; t < n; t++) {
+      const c = coverAt(nlcd, LON0 + tx[t] / 10 / M_LON, LAT0 - tz[t] / 10 / M_LAT);
+      (byClass[c] ||= []).push(te[t] / 254);
+    }
+    console.log('evergreen-ness median by land cover:', Object.entries(byClass).filter(([, v]) => v.length > 200)
+      .map(([c, v]) => { v.sort((a, b) => a - b); return `${c}:${v[v.length >> 1].toFixed(2)} (n ${v.length})`; }).join('  '));
+  }
   const hs = th.map((v) => v / 4).sort((a, b) => a - b);
   console.log(`trees in the core: ${n} (height median ${hs[n >> 1]} m, 90% ${hs[Math.floor(n * 0.9)]} m); trees.bin.gz ${(fs.statSync(path.join(OUT, 'trees.bin.gz')).size / 1e6).toFixed(2)} MB, canopy.u8.gz ${(fs.statSync(path.join(OUT, 'canopy.u8.gz')).size / 1e6).toFixed(2)} MB`);
 }

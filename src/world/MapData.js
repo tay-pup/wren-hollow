@@ -69,14 +69,16 @@ export class MapData {
       this.dx0 = D.x0; this.dz0 = D.z0; this.dnx = D.nx; this.dnz = D.nz; this.dstep = D.step;
       this.dx1 = D.x0 + D.nx; this.dz1 = D.z0 + D.nz;
     }
-    // The core's real trees (import.mjs): every crown's position, height and radius,
-    // and the canopy height on a 2 m grid (Meta/WRI canopy height map, CC BY 4.0).
+    // The core's real trees (import.mjs): every crown's position, height, radius and
+    // evergreen-ness, and the canopy height on a 2 m grid (from the 2016 lidar survey).
     if (trees && canopy) {
       const T = json.trees, n = T.count;
       this.trees = {
         n,
         x: new Int16Array(trees, 0, n), z: new Int16Array(trees, n * 2, n),
         h: new Uint8Array(trees, n * 4, n), r: new Uint8Array(trees, n * 5, n),
+        // evergreen-ness from the leaf-off lidar (0..254; 255 = unknown), when the file has it
+        e: trees.byteLength >= n * 7 ? new Uint8Array(trees, n * 6, n) : null,
       };
       const K = T.canopy;
       this.canopy = new Uint8Array(canopy);

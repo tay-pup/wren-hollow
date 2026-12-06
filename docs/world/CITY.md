@@ -102,6 +102,15 @@ Home = the house at 211 5th Ave (checked against satellite imagery). Colliders
 are rotated boxes. Ultra: 327 full houses, 16,223 buildings; Chromebook: 29 and
 761. The old valley (`alder.js`) is the fallback if the map fails to load.
 
+## Play area (owner, 2026-12-06)
+The game is **relative Fruitport**: the village and its surroundings, not the whole
+township we imported. Past that, roads lead on toward the highways, and every edge
+is closed in the world itself: roadblocks on the roads, deep forest (the creature
+takes you there: `story/Wilderness.js`, never any text), water. The imported map
+stays larger so there's real scenery past the closures; the player can't reach it.
+The boundary line is drawn with the owner on the dev map (M) before more of the
+township gets detailed, so detail goes only where the player can go.
+
 ## Accuracy plan (owner, 2026-12-06)
 The owner's friends know every place in Fruitport, so placement has to be right:
 - **Ground:** done for the core (lidar). Next: the rest of the township at 1 m,
@@ -117,10 +126,19 @@ The owner's friends know every place in Fruitport, so placement has to be right:
   its real height (species mix from NLCD), fills the woods under the measured
   canopy with smaller seeded trees (never taller than the canopy there; thinned
   on small tiers) and paints the forest floor from it.
-  Better still: the 2016 lidar point cloud itself (36 LAZ tiles, ~400 MB, listed by
-  the TNM API for MI_16CountiesFEMA2015). Decoding LAZ needs LASzip
-  (`laszip64.exe` from the LAStools GitHub release, already in
-  `tools/map/source/lastools/`); running it was held for the owner's OK.
+  **Now from the 2016 lidar point cloud itself (owner OK'd LASzip, 2026-12-06):**
+  `fetch_lpc.mjs` downloads the 36 LAZ tiles of MI_16CountiesFEMA2015 over the core
+  (~400 MB, gitignored); `import_lpc.mjs` unpacks each with LASzip
+  (`tools/map/source/lastools/laszip64.exe`, LAStools v2.0.5 release, free to use),
+  converts Michigan South State Plane feet to game metres (Lambert conformal conic,
+  checked: ground points sit 6.6 cm from the lidar DEM on average) and writes the
+  highest hit above the bare earth per 1 m cell, plus first-return hit counts.
+  `import.mjs` masks building roofs by footprint, finds **91,965 crowns** (median
+  22 m tall; wires and poles rejected by hit count) and an evergreen measure per
+  crown: leaf-off, pines stop most pulses (land-cover medians: evergreen 0.86,
+  mixed 0.81, deciduous 0.65; 0.8 is the line). The game plants each crown at its
+  real spot, height and kind, with only young understory seeded under them.
+  Meta's canopy map stays as the fallback when the point cloud isn't there.
 - **Wildlife:** no data source places individual animals; they'll be placed by
   real habitat (deer in the woods and field edges, geese and ducks on the lake,
   owls in the ravines, crows in town), sounds from the libraries only.

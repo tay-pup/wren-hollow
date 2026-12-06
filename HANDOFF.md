@@ -19,10 +19,14 @@ updating it and pushing.** Local sessions: `git pull` first.
   the rest of the township's ground at 1 m (streamed), house heights/roofs/colours from
   the owner's photos. See CITY.md "Accuracy plan".
 
-- **Real trees in the core** (Meta/WRI 1 m canopy height, CC BY 4.0): 23,506 measured
-  crowns at real heights + seeded understory under the measured canopy. The real
-  lidar point cloud would be better; LASzip is downloaded but running it was held
-  for the owner's OK (CITY.md "Accuracy plan").
+- **Real trees in the core, from the 2016 lidar point cloud** (owner OK'd LASzip):
+  91,965 crowns at their real spot and height, evergreen vs hardwood from the
+  leaf-off returns; young understory seeded under them. Ultra 14k real trees in
+  range (28k total), Chromebook 5.6k (8.5k). CITY.md "Accuracy plan".
+- **Fix queue (owner):** the dev map's tiles load oddly and zooming out looks wrong:
+  make zoom smooth and clean (draw the nearest cached level scaled while the exact
+  level's tiles come in, fractional zoom between levels, a coarse overview level
+  for far out, more tiles per frame when the map is open).
 - **Dev mode:** F8 then type `tay_pup` (remembered per browser; F8 toggles after).
   V fly (wheel = speed), T time (night/dawn/day/dusk), G weather, H home, N next
   place, M full map (wheel zoom, drag, click teleport, M/Esc close). Corner minimap
@@ -33,6 +37,20 @@ updating it and pushing.** Local sessions: `git pull` first.
   View as look-only reference via a per-street survey file; animals = real animated
   models. **Next:** OSM extras (lots, fences, power, lamps, paths) → big buildings as
   real outlines → survey + build the home block from Street View.
+
+- **OWNER NOTES, 2026-12-06 (recorded, not fixed yet):**
+  - **Creature sound: every single one of its sounds needs a rework.** They sound
+    extremely bad, with crackly effects. Redo the whole set from the free libraries
+    (clean sources, no crackle/clipping; check each cut at the game's playback level).
+  - **No jumpscares and no death animations exist yet.** Both still to do (C1).
+  - **The creature must always spawn out of view** (the no-pop-in rule; check every
+    spawn and despawn path, not just the main one).
+  - **Playable area is too big.** The owner wanted *relative* Fruitport: the village and
+    what's around it, not the whole township. Outside it: roads that lead on to the
+    highways, and the edges closed off in-world by roadblocks, deep forest (where the
+    creature gets you: story/Wilderness.js, no text ever), water. The map data can stay
+    bigger than the play area (scenery past the closures), but the player never
+    gets past them. Boundary to be drawn with the owner (dev map, M). CITY.md "Play area".
 
 ## Earlier (2026-12-06, late): title v3 shot, snow fixed, city scope
 - **Title v3 shot:** long lens (40°) from the far sidewalk, the house fills the frame and
