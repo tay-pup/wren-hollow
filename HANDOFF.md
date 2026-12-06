@@ -1,13 +1,32 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, later (building outlines, lidar roofs, NAIP driveways).*
+*Last updated 2026-12-06, latest (house models: wings, lidar roof shapes, garages; distant lights).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Latest (2026-12-06, later): real building outlines, lidar roofs, driveways from aerial photos
+## Latest (2026-12-06, latest): house models from the data, and distant lights
+The owner chose "House models", approach "both" (data-driven builder for every house,
+plus downloaded models for story houses and landmarks later).
+- Done: every house now stands on its real outline, split into wings. It gets its real
+  roof shape from the lidar, its roof colour from the aerial photo, and a garage door
+  facing its real driveway. It also has framed windows and reflective glass. CITY.md
+  "House models".
+- Owner: distant lamps looked like big white fuzzballs. LampFX halos no longer grow
+  with distance, and FarLights' fog halo is a fraction of a degree, with most of the
+  energy in the sharp point.
+- Checked on Ultra and Chromebook; no console errors.
+
+**Next:**
+- Downloaded models for home, Walt's, Ruth's and landmarks: Sketchfab needs an account,
+  so ask the owner.
+- **The three schools in full detail (owner):** Fruitport High, Edgewood Elementary,
+  Fruitport Middle. Recognisable at the entrance; fields, soccer goals, sheds, facades.
+- Then the rest of the queue below.
+
+## Earlier (2026-12-06, later): real building outlines, lidar roofs, driveways from aerial photos
 The owner OK'd the lighting ("looks good, move on"), and the big upgrade started:
 - Buildings stand on their real outlines. This fixed the schools in the road.
 - Roof heights come from the lidar.
@@ -19,9 +38,6 @@ CITY.md "Real outlines, roofs and driveways" has the details. Checked on Ultra a
 Chromebook; no console errors.
 
 **Next in the upgrade:**
-- Real house models; for now houses are still the generated box house, sized from
-  the outline's rectangle.
-- Pitched roofs on L-shaped outlines.
 - Doors and entrances on the big buildings.
 - Gas stations: canopy and pumps.
 - Fences, guardrails, power lines and street lamps from OSM.

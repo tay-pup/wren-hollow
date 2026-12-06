@@ -100,7 +100,7 @@ float snowCover(float id, vec3 P, vec3 N) {
   if (uSnow <= 0.0) return 0.0;
   float base = id < 0.5 ? 0.6 : id < 1.5 ? 1.0 : id < 2.5 ? 0.3 : id < 3.5 ? 0.62 : id < 4.5 ? 0.0
              : id < 5.5 ? 1.0 : id < 6.5 ? 0.6 : id < 7.5 ? 1.0 : id < 8.5 ? 0.8 : id < 9.5 ? 0.9
-             : id < 10.5 ? 0.75 : 0.8;
+             : id < 10.5 ? 0.75 : id < 11.5 ? 0.8 : 0.0;
   float c = base * smoothstep(0.4, 0.82, N.y);
   if (c <= 0.0) return 0.0;
   float n = fbm3(P.xz * 0.42) * 0.75 + vnoise(P.xz * 3.3) * 0.25;
@@ -302,6 +302,17 @@ void main() {
 #else
   vec3 col = albedo * directLight(vWorldPos, N);
   if (vSurf.x > 0.0) col += vColor * vSurf.x * uEmissiveBoost * (1.0 - blackout(vWorldPos));
+  else if (vSurf.y > 11.5) {
+    // glass (dark windows): Fresnel reflection of the sky and the yard, and the moon's glint
+    vec3 R = reflect(-V, N);
+    float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 env = skyLight(R) * (R.y > 0.0 ? 1.4 : 0.6);
+    float spec = pow(max(dot(R, normalize(uMoonDir)), 0.0), 900.0) * 40.0;
+#ifdef LAMP_SHADOWS
+    if (uMoonShadow >= 0.0) spec *= moonShadow(vWorldPos, N);
+#endif
+    col = col * (1.0 - F) + (env + uMoonCol * spec) * F;
+  }
 #endif
 #if SNOW_DETAIL >= 1
   if (wet > 0.02) col += wetSheen(vWorldPos, V) * wet;

@@ -212,6 +212,34 @@ The owner's friends know every place in Fruitport, so placement has to be right:
 - **Closed at night (owner):** schools, stores, churches and offices have no lit
   windows; only homes do.
 
+## House models: wings, real roofs, garages (done 2026-12-06)
+The data-driven half of the owner's "both" answer: every house within house range is
+built from its own data (`world/builders/house2.js`). Hand-picked downloaded models for
+the story houses and landmarks come later (Sketchfab needs an account: ask the owner).
+- **Wings** (`world/wings.js`, shared by the importer and the game): the outline, turned
+  to face its street, is split into up to 4 rectangles: main block, attached garage, side
+  wings. Each gets its own walls, roof and collider. Outlines more than 15° off square
+  fall back to their bounding rectangle.
+- **Roof shape from the lidar** (`import.mjs` "house roofs"): the hits over the main wing are
+  fitted to flat, gable along, gable across and hip (least squares, outliers over 1.5 m
+  dropped, a hip must win by 8%, a fit that sinks toward its ridge is rejected).
+  Result: flat 130, gable 969, hip 170, gable across 324. Field `roof` (0 unknown).
+  Side wings follow the main roof's kind and pitch, and never rise above it.
+- **Roof colour** from the NAIP photo (`roofc`), darkened for night; tree-green
+  readings fall back to a stock colour.
+- **Garage:** the small wing (22–85 m²) nearest the real driveway mouth, one storey,
+  with a panelled door on the wall facing the driveway. A long house with no garage wing
+  and the driveway in front gets the door at that end of its front wall. 76 garages
+  near home.
+- **Detail:** framed windows on every outside wall, one row per storey, skipped where
+  another wing covers the wall; front door and a shed-roofed porch on the main wing's
+  front; gutters, downspouts, rake boards, chimney (about half).
+- **Glass** (`SURF.glass` 12): dark windows reflect the sky (Fresnel) and catch the moon.
+  Lit windows still glow. Only 6 lit windows per house also light the yard.
+- **Later (owner, 2026-12-06):** the three schools (Fruitport High, Edgewood Elementary,
+  Fruitport Middle) need full detail: recognisable entrances and facades, fields, soccer
+  goals, sheds. For now they're flat-roofed outlines.
+
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
 south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude

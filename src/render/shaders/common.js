@@ -277,6 +277,8 @@ float surfaceDetail(float id, vec3 P, vec3 N, float dist) {
     d = 0.95 + 0.08 * vnoise(P.xy * 4.0 + P.z);
   } else if (id < 10.5) {
     d = 0.65 + 0.55 * vnoise(P.xz * 2.7 + P.y * 3.1);
+  } else if (id > 11.5) {
+    d = 1.0;                                    // glass: plain
   } else {
     vec2 b = vec2((P.x + P.z) * 4.0 + floor(P.y * 7.0) * 0.5, P.y * 7.0);
     vec2 f = abs(fract(b) - 0.5);

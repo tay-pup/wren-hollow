@@ -3,6 +3,7 @@ import { RNG, fbm2 } from '../../core/rng.js';
 import { GeometryBuilder, SURF } from '../../render/GeometryBuilder.js';
 import { LAMP_COLOR } from '../../render/LightManager.js';
 import { buildHouse } from '../builders/house.js';
+import { buildHouse2 } from '../builders/house2.js';
 import { buildStreetLamp, buildPowerPole, buildWires, buildTransformer } from '../builders/utility.js';
 import { buildTrashCan, buildMailbox } from '../builders/props.js';
 import { buildFootprint } from '../builders/footprint.js';
@@ -258,11 +259,16 @@ export function buildFruitport(world, ctx) {
     // real outline is an L or a T goes up on that outline instead (story houses always
     // get the full house).
     const boxy = !b.pts || b.area / Math.max(1, b.w * b.d) > 0.78;
-    if (houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b)) && (boxy || story.has(b))) {
+    if (houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b)) && (boxy || story.has(b) || b.pts)) {
       const w = Math.min(16, Math.max(7, b.w)), dd = Math.min(13, Math.max(6.5, b.d));
       // storeys: from the lidar's eave height where there is one (2016 survey)
       const stories = b.eave > 0 ? (b.eave > 4.7 ? 2 : 1) : b.h > 6.8 ? 2 : b.h > 0 ? 1 : undefined;
-      const info = buildHouse(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, w, d: dd - 2.1, stories }, { ...ctx, group: groupOf(b.cx, b.cz) });
+      // on its real outline, wings, roof and driveway (builders/house2.js); the old box
+      // house only where there's no outline
+      const hctx = { ...ctx, group: groupOf(b.cx, b.cz) };
+      const info = b.pts
+        ? buildHouse2(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, pts: b.pts, eave: b.eave, ridge: b.ridge, roof: b.roof, roofc: b.roofc, dx: b.dx, dz: b.dz, stories }, hctx)
+        : buildHouse(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, w, d: dd - 2.1, stories }, hctx);
       info.map = b;
       world.houses.push(info);
       built.set(b, info);

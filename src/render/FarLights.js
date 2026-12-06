@@ -9,7 +9,8 @@ import { FOG_PARS } from './shaders/common.js';
 // away is still a sharp point. Each sprite keeps the source's energy: once it
 // is smaller than a pixel it stops shrinking and dims instead, so it never
 // aliases away. Fog splits that energy into a sharp core (unscattered, T) and a
-// soft aureole (light scattered forward by droplets, T^0.3 - T), which is what
+// soft aureole (light scattered forward by flakes and droplets, T^0.6 - T, a
+// fraction of a degree wide; owner 2026-12-06: no big fuzzballs), which is what
 // makes distant lights bloom through haze and adds up to a glow over town.
 // Near the camera the real halos (LampFX) and window geometry take over.
 
@@ -51,14 +52,14 @@ void main() {
 
   float od = fogDepth(cameraPosition, aPos);
   float T = exp(-od);
-  float Teff = exp(-od * 0.3);
+  float Teff = exp(-od * 0.6);
   float rPx = aParams.x / (d * uPixAng);
   float E = aParams.y * lvl * 3.14159 * rPx * rPx;     // energy reaching the eye, in pixel units
 
   vCoreR = max(rPx, 0.9);
   vCore = aCol * min(E * T / (3.14159 * vCoreR * vCoreR), uCap);
-  vAurR = max(vCoreR * 2.5, (0.0025 + 0.004 * min(od, 4.0)) / uPixAng);
-  vAur = aCol * min(E * max(Teff - T, 0.0) / (3.14159 * vAurR * vAurR), uCap * 0.25) * uAureole;
+  vAurR = max(vCoreR * 2.0, (0.0011 + 0.0014 * min(od, 3.0)) / uPixAng);
+  vAur = aCol * min(E * max(Teff - T, 0.0) / (3.14159 * vAurR * vAurR), uCap * 0.12) * uAureole;
 
   float size = max(vCoreR * 3.0, uAureole > 0.0 ? vAurR * 2.6 : 0.0);
   vPx = position.xy * size;

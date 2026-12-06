@@ -2,23 +2,23 @@ import * as THREE from 'three';
 import { SURF } from '../../render/GeometryBuilder.js';
 import { LAMP_COLOR } from '../../render/LightManager.js';
 
-const SIDING = ['#56665a', '#7b7461', '#4f5a66', '#6e5a4a', '#8a8577', '#3f4a45', '#6a4e45', '#5d5f6e', '#77705e'];
-const TRIM = ['#cfc8b8', '#b9b4a6', '#2b2b2d', '#d8d2c2'];
-const ROOF = ['#2b2a2e', '#3a2f2a', '#26302c', '#302f38'];
-const DOOR = ['#3a2418', '#1f2a33', '#5a1e1a', '#2c3a2c', '#bdb6a4'];
-const GLOW = ['#ffb066', '#ffc58a', '#ffa860', '#ffd2a0'];
+export const SIDING = ['#56665a', '#7b7461', '#4f5a66', '#6e5a4a', '#8a8577', '#3f4a45', '#6a4e45', '#5d5f6e', '#77705e'];
+export const TRIM = ['#cfc8b8', '#b9b4a6', '#2b2b2d', '#d8d2c2'];
+export const ROOF = ['#2b2a2e', '#3a2f2a', '#26302c', '#302f38'];
+export const DOOR = ['#3a2418', '#1f2a33', '#5a1e1a', '#2c3a2c', '#bdb6a4'];
+export const GLOW = ['#ffb066', '#ffc58a', '#ffa860', '#ffd2a0'];
 const TV = '#7f98ff';
 
 // Window in wall-local space: the wall is the plane z = 0, outward is +z.
 // Lit windows are also recorded in `out` so they can light the yard and show
 // from far away (FarLights).
-function windowAt(b, wx, wy, ww, wh, lit, trim, rng, out) {
+export function windowAt(b, wx, wy, ww, wh, lit, trim, rng, out) {
   let color = null, strength = 0;
   if (lit) {
     color = rng.chance(0.08) ? TV : rng.pick(GLOW);
     strength = rng.float(1.6, 3.0);
     b.paint(color, SURF.plain, strength);
-  } else b.paint('#0c0e15', SURF.metal, 0);
+  } else b.paint('#0c0e15', SURF.glass, 0);
   b.quad([wx - ww / 2, wy - wh / 2, 0.02], [wx + ww / 2, wy - wh / 2, 0.02], [wx + ww / 2, wy + wh / 2, 0.02], [wx - ww / 2, wy + wh / 2, 0.02]);
   const curtain = lit && rng.chance(0.5);
   if (lit && out) {

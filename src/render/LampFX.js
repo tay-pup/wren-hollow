@@ -65,7 +65,8 @@ void main() {
   // Past ~120 m FarLights draws the lamp as an energy-conserving point instead.
   vFar = 1.0 - smoothstep(70.0, 140.0, d);
   center += toCam / max(d, 1e-3) * min(0.35, d * 0.5);
-  float size = aSize * (1.0 + d * 0.025);
+  // the glow around a bulb is a small angle, not a ball that grows with distance
+  float size = aSize * (1.0 + d * 0.006);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 wp = center + (right * position.x + up * position.y) * size;
@@ -90,7 +91,7 @@ void main() {
   vec2 p = vUv - 0.5;
   float r2 = dot(p, p) * 4.0;
   float core = exp(-r2 * 90.0) * 6.0;
-  float glow = exp(-r2 * 7.0) * 0.5 + exp(-r2 * 2.2) * 0.12;
+  float glow = exp(-r2 * 10.0) * 0.42 + exp(-r2 * 3.5) * 0.05;
   float T = fogTransmittance(cameraPosition, vCenter);
   vec3 c = vTint * vLevel * (core * mix(0.4, 1.0, T) + glow * mix(0.2, 1.0, T)) * uIntensity * vFar;
   gl_FragColor = vec4(c, 1.0);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Surface ids understood by WorldMaterial's procedural detail.
 export const SURF = {
   plain: 0, ground: 1, asphalt: 2, concrete: 3, siding: 4, shingles: 5,
-  bark: 6, snow: 7, planks: 8, metal: 9, foliage: 10, brick: 11,
+  bark: 6, snow: 7, planks: 8, metal: 9, foliage: 10, brick: 11, glass: 12,
 };
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();

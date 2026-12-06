@@ -23,6 +23,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
+import { toLocal, wingsOf } from '../../src/world/wings.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -894,6 +895,98 @@ function simplify(pts, tol) {
       found++;
     }
     console.log(`paved: ${(kept * S * S / 1e6).toFixed(2)} km² in the core; pave.u8.gz ${(fs.statSync(path.join(OUT, 'pave.u8.gz')).size / 1e6).toFixed(2)} MB; driveways found for ${found} of ${tried} houses`);
+  }
+}
+// ---- house roofs: shape from the lidar, colour from the aerial photo --------------------------
+// For each house, its outline is split into wings (src/world/wings.js, the same code the
+// game uses) and the lidar hits over the main wing are fitted to three roofs: flat, a
+// gable with its ridge along the wing, and a hip. Least squares (height against how far
+// in from the eaves each hit is), twice, dropping hits more than 1.5 m off the first fit
+// (a tree over the roof). The best fit wins; a gable must beat a hip clearly, and a
+// roof under 0.8 m of rise is flat (never one whose eave-to-ridge spread is over
+// 1.2 m). Fields: roof (0 unknown, 1 flat, 2 gable along the wing, 3 hip, 4 gable
+// across the wing: the ridge runs front to back on a wide house) and
+// roofc, the roof's colour as the photo sees it ('' unknown; a dark roof in August sun).
+{
+  map.buildingFields.push('roof', 'roofc');
+  for (const row of houses) row.push(0, '');
+  const LPCG = path.join(SRC, 'lpc', 'grid.bin'), NJ = path.join(SRC, 'naip', 'core.json');
+  if (map.detail && fs.existsSync(LPCG)) {
+    const D = map.detail, N = D.nx, NZ = D.nz;
+    const L = fs.readFileSync(LPCG);
+    const top = new Uint16Array(L.buffer.slice(L.byteOffset, L.byteOffset + N * NZ * 2));
+    const J = fs.existsSync(NJ) ? JSON.parse(fs.readFileSync(NJ, 'utf8')) : null;
+    const img = J ? fs.readFileSync(path.join(SRC, 'naip', 'core.bin')) : null;
+    const F = map.buildingFields, iUse = F.indexOf('use'), iArea = F.indexOf('area'), iFace = F.indexOf('face');
+    const iRoof = F.indexOf('roof'), iRc = F.indexOf('roofc');
+    const counts = [0, 0, 0, 0, 0];
+    const fit = (pts, model) => {
+      // h = a + b * m(p): least squares in a and b
+      let n = 0, sm = 0, sh = 0, smm = 0, smh = 0;
+      for (const p of pts) { const m = model(p); n++; sm += m; sh += p.h; smm += m * m; smh += m * p.h; }
+      const det = n * smm - sm * sm;
+      const b = det > 1e-6 ? (n * smh - sm * sh) / det : 0, a = (sh - b * sm) / n;
+      let e = 0;
+      for (const p of pts) { const r = p.h - (a + b * model(p)); e += r * r; }
+      return { a, b, rms: Math.sqrt(e / n) };
+    };
+    for (let bi = 0; bi < houses.length; bi++) {
+      const row = houses[bi], area = row[iArea], use = row[iUse];
+      if (area < 40 || area > 600 || (use && !['house', 'residential', 'detached', 'garage', 'shed', 'farm'].includes(use))) continue;
+      const pts = buildings[bi].pts, cx = row[0], cz = row[1];
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      if (x0 < D.x0 || z0 < D.z0 || x1 >= D.x0 + N || z1 >= D.z0 + NZ) continue;
+      const rot = Math.PI / 2 - row[iFace];
+      const local = toLocal(pts, cx, cz, rot);
+      const wings = wingsOf(local);
+      const W = wings ? wings[0] : (() => { let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const [x, z] of local) { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, z); b1 = Math.max(b1, z); } return { x0: a0, x1: a1, z0: b0, z1: b1, w: a1 - a0, d: b1 - b0, cx: (a0 + a1) / 2, cz: (b0 + b1) / 2 }; })();
+      const along = W.w >= W.d;                    // the ridge runs along the long side
+      const half = Math.min(W.w, W.d) / 2, len = Math.max(W.w, W.d) / 2;
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      const hits = [];
+      let rr = 0, gg = 0, bb = 0, cn = 0;
+      for (let z = Math.floor(z0) + 0.5; z < z1; z++) for (let x = Math.floor(x0) + 0.5; x < x1; x++) {
+        const dx = x - cx, dz = z - cz, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        if (lx < W.x0 + 0.3 || lx > W.x1 - 0.3 || lz < W.z0 + 0.3 || lz > W.z1 - 0.3) continue;
+        if (img) {
+          const ii = Math.floor((x - J.x0) / J.cell), jj = Math.floor((z - J.z0) / J.cell), o = (jj * J.nx + ii) * 4;
+          rr += img[o]; gg += img[o + 1]; bb += img[o + 2]; cn++;
+        }
+        const t = top[Math.floor(z - D.z0) * N + Math.floor(x - D.x0)];
+        if (t < 200) continue;
+        const u = Math.abs(along ? lx - W.cx : lz - W.cz), v = Math.abs(along ? lz - W.cz : lx - W.cx);
+        hits.push({ h: t / 100, u, v });
+      }
+      if (cn > 4) row[iRc] = '#' + [rr, gg, bb].map((q) => Math.round(q / cn).toString(16).padStart(2, '0')).join('');
+      if (hits.length < 12) continue;
+      const models = {
+        1: () => 0,
+        2: (p) => half - p.v,                              // gable: rises toward the ridge line
+        3: (p) => Math.min(half - p.v, len - p.u),         // hip: rises from all four eaves
+        4: (p) => len - p.u,                               // gable across
+      };
+      let best = null;
+      for (const k of [1, 2, 3, 4]) {
+        let r = fit(hits, models[k]);
+        const kept = hits.filter((p) => Math.abs(p.h - (r.a + r.b * models[k](p))) < 1.5);
+        if (kept.length >= 10) r = fit(kept, models[k]);
+        r.k = k;
+        if (k > 1 && r.b <= 0) continue;           // a roof that sinks toward its ridge isn't one
+        if (!best || r.rms < best.rms * (k === 3 ? 0.92 : 1)) best = r;
+      }
+      const iE = F.indexOf('eave'), iR = F.indexOf('ridge');
+      const spread = row[iR] - row[iE];
+      if (best.k === 1 && spread > 1.2) {
+        // the lidar says it's pitched: the best of the pitched fits
+        best = null;
+        for (const k of [2, 3, 4]) { const r = fit(hits, models[k]); r.k = k; if (r.b <= 0) continue; if (!best || r.rms < best.rms * (k === 3 ? 0.92 : 1)) best = r; }
+      } else if (best.k !== 1 && best.b * (best.k === 4 ? len : half) < 0.8 && spread <= 1.2) best.k = 1;
+      if (!best) continue;
+      row[iRoof] = best.k;
+      counts[best.k]++;
+    }
+    console.log(`house roofs from the lidar: flat ${counts[1]}, gable ${counts[2]}, hip ${counts[3]}, gable across ${counts[4]}`);
   }
 }
 fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
