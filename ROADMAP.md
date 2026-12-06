@@ -130,7 +130,8 @@ UI).
    roads, sidewalks, downtown stores and shops, a police station, a school, real
    houses with working lights and doors you can open, people. No real business
    names or logos. Every tier must still run it. Only 669 buildings are mapped
-   in OSM, so homes along the roads are filled in procedurally.
+   in OSM, so homes along the roads are filled in procedurally. Scope, places and
+   build order: [docs/world/CITY.md](docs/world/CITY.md). Start: 211 5th Ave.
 3. **Lighting by real-life rules:** inverse-square falloff, occlusion (AO and
    contact shadows), and how things read up close vs far (exposure adaptation;
    no blown-out white up close, like the creature's face in the flashlight).

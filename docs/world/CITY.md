@@ -1,0 +1,109 @@
+# Wren Hollow on Fruitport's map (the city build)
+
+*Owner order, 2026-12-06 (ROADMAP ★★ step 2). This replaces the invented valley
+in TOWN.md as the game's map. TOWN.md's story places (the Pike house, the Line,
+the powerhouse) get re-homed onto this map as the story rewrite reaches them.*
+
+## The idea
+The whole game world is **Fruitport Charter Township, Michigan, on its real
+map**, plus a ring of the surrounding townships, where the closures begin (the
+roads out, the woods, the creature's ground). It is still called **Wren Hollow**
+in the game. Every road, the lake, the forest, the schools and the shops sit
+where they really are, at their real size.
+
+## Rules for this build
+- **Geometry comes from open data only:** OpenStreetMap (roads, building
+  outlines, land use, water, forest) and USGS 3DEP (terrain). Credit in the game
+  and docs: "© OpenStreetMap contributors" (ODbL) and "USGS 3DEP".
+- **Google Maps, satellite and Street View are visual reference only:** what a
+  house looks like, its siding, porch, roof colour, how a store front reads,
+  interiors. Never trace their geometry or copy their images into the game.
+- **No real business names or logos.** Every store gets a Wren Hollow name and
+  its own sign (the Wesco becomes, say, a "Lakeshore Fuel"; Speedway a
+  different made-up brand). Schools and churches keep their role, not their
+  name: "Wren Hollow High", "Calvary" → an invented church name.
+- **Private homes are generic.** Houses match the real ones' shape, size,
+  roof and colour, but no house numbers or names on the real addresses beyond
+  the street layout itself. 211 5th Ave is used only as the start point.
+- Raw data stays in `tools/map/source/` (gitignored). Only the converted game
+  tiles ship.
+- Every quality tier must still run it (Chromebook → Ultra): the city streams
+  in tiles, and all loading happens out of view (the no-pop-in rule).
+
+## The data we have (downloaded 2026-12-06)
+| File | What | Box |
+|---|---|---|
+| `tools/map/source/fruitport_osm.json` | Overpass extract, every node/way/relation | 43.112–43.210 N, 86.212–86.060 W (≈12.3 × 10.9 km) |
+| `tools/map/source/fruitport_dem.tif` | USGS 3DEP elevation, float32, 1240 × 1090 (≈10 m) | same box |
+
+Counts in the extract: 4,594 road ways, 669 buildings, 209 amenities, 69 shops,
+130 waterways, 202 natural features, 90 land use areas, 9 railway ways.
+
+**Gaps:** OSM maps only 669 buildings, mostly the commercial strips; most
+houses are missing. Homes are placed from the address points along each road
+and filled in procedurally where there's no outline, sized and styled from
+Street View reference. The box's south edge (43.112 N) cuts off the bottom of
+the township; a second extract is needed for it and for the outer ring.
+
+## Game coordinates
+Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
+south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude
+≈ 81,240 m.
+
+## The places the owner named
+| Place | Real position | Game x, z (m) | In the game | Notes |
+|---|---|---|---|---|
+| **Start: 211 5th Ave** | 43.12875, −86.15942 | 0, 0 | the player's house | a house on a village street, one block from the high school |
+| **Fruitport High School** | 357 N 6th Ave; campus 43.12996, −86.16387 | −362, −134 | Wren Hollow High, enterable | OSM way 31006585 (unnamed in OSM). Fruitport Community Schools' directory gives 357 N. Sixth Ave |
+| **Calvary Church** | candidate 43.13262, −86.16570 | −510, −430 | the town church | the church says it meets "across the street from Fruitport High School" (since 2019). OSM way 1011031652 is an unnamed place of worship on Pontaluna, across from the campus. **Owner to confirm.** |
+| Fruitport Middle School | 43.13118, −86.16984 | −847, −270 | middle school | same campus row along Pontaluna |
+| Edgewood Elementary | 43.13161, −86.16289 | −282, −318 | elementary | |
+| **Pomona Park** | 43.12231, −86.15624 | 258, 715 | the lakeside park | on Spring Lake's east end; boat launch beside it |
+| District library | 43.12417, −86.15575 | 298, 509 | library | |
+| **Wesco (village)** | 43.13536, −86.15560 and 43.13480, −86.15490 | 310, −734 / 367, −672 | gas station + store | OSM has two stations 90 m apart here; check Street View which is real |
+| **Wesco (north)** | 43.19013, −86.16411 | −381, −6817 | second station | toward Sternberg / Mount Garfield; there's a third at 43.20079, −86.18795 |
+| **Speedway** | 43.12877, −86.15493 | 365, −2 | gas station | on the main road, 365 m east of the start |
+| **Police station** | 5825 Airline Hwy (township) | to pin | police station, enterable | not in OSM by address; place from the township hall on Airline Hwy |
+| Farr Park | 43.13768, −86.14224 | 1396, −992 | park | |
+| **The highways** | I-96 and US-31 run through the box's west side | — | real highways, cars | I-96 ends at US-31 near the mall |
+| The Lakes Mall strip | 43.15059, −86.20219 | −3475, −2426 | the big-box strip | dozens of stores; all renamed |
+| **Spring Lake** | relation "Spring Lake" | west/south of the village | **the eerie lake** | see below |
+
+## The lake
+Spring Lake runs from the village west toward Grand Haven. It must be
+**eerie**: still black water, mist sitting on it at night, docks and boat
+lifts out of the water for winter, thin ice at the edges in December, the far
+shore's lights reflected and wobbling, a sound bed of lapping, ice ticks and
+distant dogs (library sounds only). Pomona Park and the boat launch are the
+player's way down to it.
+
+## The forest
+The township is mostly **mixed second-growth forest** between the roads:
+oak, maple, beech and white pine, with hemlock in the ravines and cedar in the
+wet ground by the creeks. In December the hardwoods are bare and the pines and
+hemlocks are full and dark: that contrast is what the owner means by "full
+forest, not dead trees". Forest areas come from OSM `landuse=forest` and
+`natural=wood`; every tree is placed by seeded scatter inside them, with
+undergrowth, deadfall and snow.
+
+## Build order (each step finished before the next)
+1. **Importer** (`tools/map/`): OSM + DEM → game tiles (terrain height, road
+   ribbons with sidewalks and curbs, building footprints, land use, water,
+   forest masks). One-time node script; output to `assets/map/`.
+2. **The start slice:** about 1 km around 211 5th Ave (the village, the
+   schools, Calvary, Pomona Park, the lake edge, the Speedway and the Wescos)
+   at full detail, the rest of the township as low-detail terrain and roads.
+3. **Houses:** footprint-matched homes on the start slice, styled from Street
+   View reference, with working lights, doors that open, and furnished
+   interiors for the ones the player can enter.
+4. **Stores, the school, the church, the police station:** enterable, real size.
+5. **The whole township**, then the outer ring and the closures.
+6. **Cars** (real 3D models, download approval needed per batch) and, later,
+   people, commotion in houses, and traffic AI.
+
+## Sources
+- OpenStreetMap contributors, via the Overpass API and Nominatim (ODbL).
+- USGS 3D Elevation Program, 1/3 arc-second DEM.
+- Fruitport Community Schools building directory (high school at 357 N. Sixth Ave).
+- Calvary Church's own description (meeting in Fruitport across from the high school since 2019).
+- Fruitport Charter Township website (police at 5825 Airline Hwy).

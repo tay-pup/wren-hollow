@@ -6,7 +6,7 @@ import { buildCar } from '../world/builders/props.js';
 import { RNG } from '../core/rng.js';
 import { TapeSequence } from './TapeSequence.js';
 
-// Title screen v2 (2026-12-04).
+// Title screen v3 (2026-12-06; v2 2026-12-04).
 // A living shot of Alder Street in light snow: the Pike house with its porch
 // light on, trees and wires moving in the wind, and now and then a car going
 // by with its headlights sweeping the snow (and throwing moving shadows).
@@ -39,7 +39,8 @@ export class TitleScreen {
     game.bus.on('game:title', () => this.show());
     this.rng = new RNG(1219);
     this.shots = null;
-    this.from = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    this.from = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
+    this.camFov = 40;
     this.to = null;
     this.glide = 1;
     this.camPos = new THREE.Vector3();
@@ -55,19 +56,25 @@ export class TitleScreen {
     const home = w.landmarks.home;
     const hz = home.porch.z;
     const gy = (x, z) => w.heightAt(x, z);
-    const shot = (x, y, z, lx, ly, lz) => ({
+    const shot = (x, y, z, lx, ly, lz, fov) => ({
       pos: new THREE.Vector3(x, gy(x, z) + y, z),
       look: new THREE.Vector3(lx, gy(lx, lz) + ly, lz),
+      fov,
     });
+    // v3 (2026-12-06): the house is the picture. A long lens from the far
+    // sidewalk, so the house fills the frame and the street runs between us
+    // and it: every passing car's headlights wash across the yard and the porch.
+    const px = home.porch.x;
     this.shots = {
-      // Low in the street south of the house: the Pike house with its porch
-      // light on, Alder running away into the snow, the lamp and the wires.
-      press: shot(-2.5, 1.15, hz - 21, home.porch.x - 4, 3.4, hz - 3),
-      main: shot(-2.5, 1.15, hz - 21, home.porch.x - 4, 3.4, hz - 3),
-      // Down the middle of Alder, looking north: the line of lamps into the snow.
-      episodes: shot(-1.2, 1.05, hz + 6, 1.5, 2.2, hz + 120),
-      // Up high on Walt's side, looking down the block.
-      settings: shot(-15, 7.5, hz - 34, 2, 0.5, hz + 25),
+      // Across the street, a little south: the house three-quarters on, porch light,
+      // the lit windows, the lamp post at the edge of frame.
+      press: shot(-5.2, 1.45, hz - 12, px + 3.2, 2.9, hz - 4.2, 40),
+      main: shot(-5.2, 1.45, hz - 12, px + 3.2, 2.9, hz - 4.2, 40),
+      // Further down the far sidewalk, looking back up Alder past the house:
+      // the line of lamps going off into the snow.
+      episodes: shot(-5.6, 1.35, hz - 16, 3, 2.4, hz + 40, 46),
+      // Up the street and high, looking down on the house and the block.
+      settings: shot(-9, 6.5, hz - 26, px, 1.2, hz + 4, 50),
     };
     this.shots.achievements = this.shots.settings;
   }
@@ -75,11 +82,11 @@ export class TitleScreen {
   goTo(name, instant = false) {
     const s = this.shots[name] || this.shots.main;
     if (instant || !this.to) {
-      this.from.pos.copy(s.pos); this.from.look.copy(s.look);
+      this.from.pos.copy(s.pos); this.from.look.copy(s.look); this.from.fov = s.fov;
       this.to = s; this.glide = 1;
       return;
     }
-    this.from.pos.copy(this.camPos); this.from.look.copy(this.camLook);
+    this.from.pos.copy(this.camPos); this.from.look.copy(this.camLook); this.from.fov = this.camFov;
     this.to = s;
     this.glide = 0;
   }
@@ -166,6 +173,14 @@ export class TitleScreen {
     this.carTimer = 5;
   }
 
+  // The title shoots on a long lens; the game gets the player's own field of view
+  // back (always while the screen is black or blank tape, so the change is never seen).
+  restoreFov() {
+    const cam = this.game.camera;
+    cam.fov = this.game.settings.get('fov') || 72;
+    cam.updateProjectionMatrix();
+  }
+
   hide() {
     clearTimeout(this.swapTimer);
     this.root.classList.add('leaving');
@@ -231,7 +246,7 @@ export class TitleScreen {
     }
 
     const block = el('div', 'ts-block');
-    block.append(el('div', 'ts-kicker', 'Ashby County, Oregon · 1996'));
+    block.append(el('div', 'ts-kicker', 'Michigan · Winter 1996'));
     const logo = el('h1', 'title-logo ts-logo');
     logo.innerHTML = 'Wren<br>Hollow';
     block.append(logo, el('div', 'title-tag ts-tag', 'Keep the lights on'));
@@ -263,11 +278,11 @@ export class TitleScreen {
     g.audio.setLoop('music', null, { fade: 2.5 });
     if (!fresh) {
       g.hud.fade(1, 0.6);
-      setTimeout(() => { this.stopCar(); g.continueGame(); g.hud.fade(0, 2); }, 700);
+      setTimeout(() => { this.stopCar(); this.restoreFov(); g.continueGame(); g.hud.fade(0, 2); }, 700);
       return;
     }
     // The world is set up while the tape is blank, then the tape opens onto it.
-    this.tape.play(ep, () => { this.stopCar(); g.newGame(); });
+    this.tape.play(ep, () => { this.stopCar(); this.restoreFov(); g.newGame(); });
   }
 
   // ---- per frame --------------------------------------------------------------
@@ -283,16 +298,18 @@ export class TitleScreen {
     const k = smooth(this.glide);
     this.camPos.lerpVectors(this.from.pos, this.to.pos, k);
     this.camLook.lerpVectors(this.from.look, this.to.look, k);
+    this.camFov = this.from.fov + (this.to.fov - this.from.fov) * k;
     const t = this.t;
     _p.copy(this.camPos);
-    _p.x += Math.sin(t * 0.13) * 0.35;
-    _p.y += Math.sin(t * 0.21) * 0.06;
-    _p.z += Math.sin(t * 0.09 + 1.3) * 0.4;
+    _p.x += Math.sin(t * 0.13) * 0.18;
+    _p.y += Math.sin(t * 0.21) * 0.04;
+    _p.z += Math.sin(t * 0.09 + 1.3) * 0.35;
     _t.copy(this.camLook);
-    _t.x += Math.sin(t * 0.07) * 0.6;
-    _t.y += Math.sin(t * 0.11 + 0.7) * 0.25;
+    _t.x += Math.sin(t * 0.07) * 0.25;
+    _t.y += Math.sin(t * 0.11 + 0.7) * 0.1;
 
     const cam = g.camera;
+    if (!this.busy && Math.abs(cam.fov - this.camFov) > 0.01) { cam.fov = this.camFov; cam.updateProjectionMatrix(); }
     cam.position.copy(_p);
     _m.lookAt(_p, _t, _up);
     _q.setFromRotationMatrix(_m);

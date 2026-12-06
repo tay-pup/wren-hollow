@@ -31,7 +31,7 @@ async function boot() {
   }
   const loading = document.createElement('div');
   loading.className = 'boot-loading';
-  loading.textContent = 'Wren Hollow, Oregon. December 19, 1996.';
+  loading.textContent = 'Wren Hollow, Michigan. December 19, 1996.';
   document.getElementById('ui').append(loading);
   // Let the loading text paint first. Background tabs never fire rAF, so fall back to a timeout.
   await Promise.race([

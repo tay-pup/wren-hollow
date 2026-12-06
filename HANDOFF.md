@@ -8,6 +8,22 @@ School laptop, home PC and phone, through Claude Code on the web (claude.ai/code
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
+## Latest (2026-12-06, late): title v3 shot, snow fixed, city scope
+- **Title v3 shot:** long lens (40°) from the far sidewalk, the house fills the frame and
+  sits right of the logo; the street runs between camera and house so passing cars wash it.
+  Each shot carries its own fov; `restoreFov()` gives the player's fov back under black/tape.
+  Atmosphere `title_snow` thinned (fog 0.0105, bluer sky light). Checked on auto and Chromebook.
+- **Snow and rain never rendered before this fix:** the weather billboards faced away from the
+  camera and were backface-culled. `world/Weather.js` is now DoubleSide; snow flakes are small,
+  varied and slightly stretched (owner: "real snow, thin particles").
+- **Owner wants a much better menu click and page-change sound.** Pixabay candidates found
+  (tape-deck buttons, VCR insert, soft/low whooshes); waiting on download approval.
+- **City scope:** `docs/world/CITY.md`: origin (0,0) = 211 5th Ave (43.12875, −86.15942);
+  Fruitport High = 357 N 6th Ave, one block west; Calvary (owner to confirm) across Pontaluna;
+  Wescos, Speedway, Pomona Park, police (5825 Airline Hwy) placed. The OSM box misses the
+  south end of the township, so a second extract is needed. Next step: the importer.
+- **Scan guide v2:** wardrobe, lighting, phone settings, checklist (`docs/characters/SCAN_GUIDE.md`).
+
 ## What exists (all done and checked in the browser)
 - **P0 Engine foundation** and **P0.5 Graphics v2** (ENGINE.md §6): five quality
   tiers, the town from the ridge, photometric flashlight, quadtree terrain, the

@@ -36,13 +36,17 @@ void main() {
   vec3 wp;
   if (snow) {
     vec3 up = normalize(cross(side, normalize(toCam)));
-    wp = p + side * position.x * 0.06 + up * position.y * 0.06;
+    // real flakes: small, varied, and a touch stretched along the fall (a camera
+    // shutter smears them), not round glowing dots
+    float fs = mix(0.014, 0.03, fract(aSeed.x * 17.0) * fract(aSeed.z * 23.0) * 1.4);
+    wp = p + side * position.x * fs + up * position.y * fs * 1.7;
   } else {
     wp = p + side * position.x * 0.012 - fall * position.y * 0.55;
   }
   vUv = position.xy + 0.5;
 
-  vec3 light = uSkyAmb * 3.0 + uMoonCol;
+  // snow is white and catches all the sky light; it should read against a night sky
+  vec3 light = snow ? uSkyAmb * 2.0 + uMoonCol * 0.8 : uSkyAmb * 3.0 + uMoonCol;
   for (int i = 0; i < MAX_LAMPS; i++) {
     if (i >= uLampCount) break;
     float d = distance(uLampPos[i].xyz, wp);
@@ -54,8 +58,9 @@ void main() {
     if (dot(lv / d, uFlashDir.xyz) > uFlashCone.x) light += uFlashCol * uFlashPos.w * 3.0 / (d * d + 1.0);
   }
   float T = fogTransmittance(uCam, wp);
-  float near = smoothstep(0.3, 1.5, length(toCam));
-  vCol = light * T * near * (snow ? 1.4 : 0.55);
+  // flakes right at the lens would be huge out-of-focus blobs: fade them out
+  float near = smoothstep(snow ? 1.2 : 0.3, snow ? 3.5 : 1.5, length(toCam));
+  vCol = light * T * near * (snow ? 1.5 : 0.55);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }
 `;
@@ -66,7 +71,7 @@ varying vec3 vCol;
 varying vec2 vUv;
 void main() {
   vec2 p = vUv - 0.5;
-  float a = uMode > 0.5 ? smoothstep(0.5, 0.1, length(p)) : smoothstep(0.5, 0.0, abs(p.x)) * smoothstep(0.5, 0.2, abs(p.y));
+  float a = uMode > 0.5 ? smoothstep(0.5, 0.32, length(p * vec2(1.0, 0.9))) : smoothstep(0.5, 0.0, abs(p.x)) * smoothstep(0.5, 0.2, abs(p.y));
   gl_FragColor = vec4(vCol * a, 1.0);
 }
 `;
@@ -99,6 +104,7 @@ export class Weather {
       fragmentShader: FRAG,
       uniforms: this.uniforms,
       blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,          // the billboards are built facing either way
       depthWrite: false,
       transparent: true,
     }));
