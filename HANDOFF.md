@@ -1,6 +1,6 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, home-PC session (sounds, title tape, new order). Update this file at the end
+*Last updated 2026-12-06 night (real map in game, lidar ground). Update this file at the end
 of every session so the next one (on any device) picks up exactly here.*
 
 ## The owner works from three places
@@ -8,7 +8,18 @@ School laptop, home PC and phone, through Claude Code on the web (claude.ai/code
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Latest (2026-12-06, late): title v3 shot, snow fixed, city scope
+## Latest (2026-12-06, night): the real map is in the game, with 1 m lidar ground
+- **The game plays on Fruitport's real map** (commit 9007748): MapData, fruitport.js,
+  16,650 buildings (OSM + Microsoft footprints), roads, water, forest by NLCD, home =
+  211 5th Ave. Checked on Ultra and Chromebook, no console errors. CITY.md "In the game".
+- **1 m lidar ground** for the 4 × 4 km core (`tools/map/fetch_lidar.mjs`, `detail.i16.gz`,
+  4.2 MB): matches USGS within cm; 1 m terrain mesh near the player. CITY.md "The 1 m
+  lidar core". **Owner's priority now: accuracy** (forest, wildlife, houses, buildings,
+  every hill). Next, in order: forest from the lidar point cloud (canopy height model),
+  the rest of the township's ground at 1 m (streamed), house heights/roofs/colours from
+  the owner's photos. See CITY.md "Accuracy plan".
+
+## Earlier (2026-12-06, late): title v3 shot, snow fixed, city scope
 - **Title v3 shot:** long lens (40°) from the far sidewalk, the house fills the frame and
   sits right of the logo; the street runs between camera and house so passing cars wash it.
   Each shot carries its own fov; `restoreFov()` gives the player's fov back under black/tape.

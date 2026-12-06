@@ -14,24 +14,55 @@ export const isForest = (c) => c === 41 || c === 42 || c === 43 || c === 90;
 export const isDeveloped = (c) => c >= 21 && c <= 24;
 
 const BUCKET = 50;   // spatial hash for roads and buildings, metres
+const DETAIL_BLEND = 150; // metres over which the lidar core fades into the 10 m grid
+
+// The lidar core file: gzipped Int16 residuals from a plane predictor (import.mjs).
+// Decoded in place into heights, in steps of D.step metres.
+async function loadDetail(url, D) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  let buf = await res.arrayBuffer();
+  const b = new Uint8Array(buf, 0, 2);
+  // A host may already have undone the gzip (Content-Encoding); otherwise unzip here.
+  if (b[0] === 0x1f && b[1] === 0x8b) {
+    buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const a = new Int16Array(buf), n = D.nx;
+  if (a.length !== D.nx * D.nz) throw new Error(`${url}: expected ${D.nx * D.nz} samples, got ${a.length}`);
+  for (let i = 1; i < n; i++) a[i] += a[i - 1];
+  for (let j = 1; j < D.nz; j++) {
+    const r = j * n;
+    a[r] += a[r - n];
+    for (let i = 1; i < n; i++) a[r + i] += a[r + i - 1] + a[r + i - n] - a[r + i - n - 1];
+  }
+  return a;
+}
 
 export class MapData {
   static async load(base = 'assets/map/fruitport/') {
-    const [json, h, c] = await Promise.all([
-      fetch(base + 'map.json').then((r) => r.json()),
+    const json = await fetch(base + 'map.json').then((r) => r.json());
+    const [h, c, d] = await Promise.all([
       fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
       fetch(base + 'cover.bin').then((r) => r.arrayBuffer()),
+      json.detail ? loadDetail(base + json.detail.file, json.detail) : null,
     ]);
-    return new MapData(json, new Int16Array(h), new Uint8Array(c));
+    return new MapData(json, new Int16Array(h), new Uint8Array(c), d);
   }
 
-  constructor(json, height, cover) {
+  constructor(json, height, cover, detail = null) {
     this.json = json;
     const g = json.grid;
     this.x0 = g.x0; this.z0 = g.z0; this.nx = g.nx; this.nz = g.nz; this.cell = g.cell;
     this.x1 = this.x0 + this.nx * this.cell; this.z1 = this.z0 + this.nz * this.cell;
     this.height = height;
     this.cover = cover;
+    // The 1 m lidar core (import.mjs): heights in steps of D.step metres.
+    if (detail) {
+      const D = json.detail;
+      this.detail = detail;
+      this.dx0 = D.x0; this.dz0 = D.z0; this.dnx = D.nx; this.dnz = D.nz; this.dstep = D.step;
+      this.dx1 = D.x0 + D.nx; this.dz1 = D.z0 + D.nz;
+    }
     this.named = json.named;
     this.roads = json.roads;
     this.water = json.water;
@@ -70,7 +101,37 @@ export class MapData {
   inside(x, z) { return x > this.x0 && x < this.x1 && z > this.z0 && z < this.z1; }
 
   // ---- rasters -------------------------------------------------------------------
+  // Real ground: the 1 m lidar core where there is one, blended over its last
+  // DETAIL_BLEND metres into the 10 m grid that covers the whole township.
   rawHeight(x, z) {
+    if (this.detail) {
+      const edge = Math.min(x - this.dx0, this.dx1 - x, z - this.dz0, this.dz1 - z);
+      if (edge > 1) {
+        const d = this.detailHeight(x, z);
+        if (edge >= DETAIL_BLEND) return d;
+        const t = smoothstep(1, DETAIL_BLEND, edge);
+        return this.coarseHeight(x, z) * (1 - t) + d * t;
+      }
+    }
+    return this.coarseHeight(x, z);
+  }
+
+  // How much the lidar core decides the ground here (0 outside it, 1 well inside).
+  detailWeight(x, z) {
+    if (!this.detail) return 0;
+    const edge = Math.min(x - this.dx0, this.dx1 - x, z - this.dz0, this.dz1 - z);
+    return edge <= 1 ? 0 : smoothstep(1, DETAIL_BLEND, edge);
+  }
+
+  detailHeight(x, z) {
+    const fx = x - this.dx0 - 0.5, fz = z - this.dz0 - 0.5;
+    const i = Math.max(0, Math.min(this.dnx - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.dnz - 2, Math.floor(fz)));
+    const tx = Math.min(1, Math.max(0, fx - i)), tz = Math.min(1, Math.max(0, fz - j));
+    const H = this.detail, n = this.dnx, k = j * n + i;
+    return ((H[k] * (1 - tx) + H[k + 1] * tx) * (1 - tz) + (H[k + n] * (1 - tx) + H[k + n + 1] * tx) * tz) * this.dstep;
+  }
+
+  coarseHeight(x, z) {
     const fx = (x - this.x0) / this.cell - 0.5, fz = (z - this.z0) / this.cell - 0.5;
     const i = Math.max(0, Math.min(this.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.nz - 2, Math.floor(fz)));
     const tx = Math.min(1, Math.max(0, fx - i)), tz = Math.min(1, Math.max(0, fz - j));
@@ -107,7 +168,9 @@ export class MapData {
       const wet = this.waterAt(x, z);
       if (wet > 0) h -= 2.5 * smoothstep(0, 1, wet);
     }
-    h += (fbm2(x * 0.03 + 3.1, z * 0.03 - 7.4, 2) - 0.5) * 0.35;
+    // Small roughness only where the ground is the 10 m grid; the lidar has the real bumps.
+    const rough = 1 - this.detailWeight(x, z);
+    if (rough > 0) h += (fbm2(x * 0.03 + 3.1, z * 0.03 - 7.4, 2) - 0.5) * 0.35 * rough;
     if (out > 0) h += (fbm2(x * 0.002, z * 0.002, 3) - 0.5) * 18 * smoothstep(0, margin * 3, out);
     return h;
   }

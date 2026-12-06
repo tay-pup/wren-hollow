@@ -67,10 +67,56 @@ Sources added: **USGS NLCD 2021 land cover** (public domain, 30 m, from MRLC's W
 **Still missing:** the area west of 86.212 W (the rest of Spring Lake toward
 Grand Haven) and the outer ring of townships; one more extract each.
 
-**Next:** load it in the game. `Terrain.heightAt` reads height.bin, `forestAt`
-and the vegetation scatter read cover.bin (deciduous, evergreen, mixed and wetland
-woods each get their own tree mix), roads become ribbons with curbs and
-sidewalks, buildings are extruded from their outlines, and the old valley is retired.
+**Microsoft footprints (added 2026-12-06):** OSM was missing most houses, so the
+importer also reads Microsoft's GlobalMLBuildingFootprints (ODbL, quadkeys
+030222123 and 030222301, `tools/map/source/ms_*.geojsonl.gz`): 15,081 added, 873
+skipped as already in OSM, **16,650 buildings** in all. Each becomes its real
+minimum-area rectangle (size and rotation), facing its nearest street.
+
+## The 1 m lidar core (done 2026-12-06)
+The owner: the hills, curves, ups and downs must all match. The 10 m grid
+smeared them, so the 4 × 4 km around 211 5th Ave (x, z −2048..2048: the village,
+the schools, the ravines, Pomona Park, the lake shore) now uses **USGS 3DEP 1 m
+lidar** (bare earth, project MI_Muskegon_2015, flown April 2016, public domain).
+- `node tools/map/fetch_lidar.mjs` downloads it from the 3DEP ImageServer in
+  1024 m blocks to `tools/map/source/lidar/` (gitignored). The server keeps pixels
+  square in degrees, so blocks are asked for as 1400 × 1024 pixels (0.73 × 1 m);
+  a 1024 × 1024 request comes back stretched and 188 m off.
+- `import.mjs` resamples them onto the game's 1 m grid and writes
+  `detail.i16.gz` (4.2 MB): 5 cm steps, plane-predicted residuals, gzip.
+- Checked against USGS's own point lookups: 186.80 vs 186.79 m at the house,
+  within 16 cm everywhere tested (the 16 cm on a slope).
+- In the game, `MapData.rawHeight` uses it and fades into the 10 m grid over its
+  last 150 m; the terrain's nearest tiles drop to 32 m (1 m vertex spacing) so the
+  ground you see is the ground you walk on. Chromebook: fine (115 MB heap).
+- Compare: [10 m vs lidar around the house](fruitport_relief_compare.png). The ravines
+  behind 5th Ave, the rail bed, road crowns and ditches are now there.
+
+## In the game (done 2026-12-06)
+`world/MapData.js` loads the files; `Terrain` takes heights, cover and canopy from
+it; `world/regions/fruitport.js` builds roads (ribbons by kind, centre dashes,
+sidewalks in developed areas, straight bridges), water, every building (full
+`buildHouse` near the player by tier, simple blocks beyond), street lamps (sparse,
+like the real village), power poles and the forest scattered by NLCD class.
+Home = the house at 211 5th Ave (checked against satellite imagery). Colliders
+are rotated boxes. Ultra: 327 full houses, 16,223 buildings; Chromebook: 29 and
+761. The old valley (`alder.js`) is the fallback if the map fails to load.
+
+## Accuracy plan (owner, 2026-12-06)
+The owner's friends know every place in Fruitport, so placement has to be right:
+- **Ground:** done for the core (lidar). Next: the rest of the township at 1 m,
+  streamed in chunks out of sight.
+- **Houses and buildings:** placement and footprint size are real (OSM +
+  Microsoft). Heights, roof shapes and colours come next, from the owner's photos
+  and Street View as visual reference (never traced).
+- **Forest:** the NLCD is 30 m, too coarse to put trees where they really are.
+  Best source: the same 2016 lidar's point cloud (3DEP LPC, first returns minus
+  bare earth = a canopy height model): individual trees, their heights and the
+  real edges of every wood lot and yard tree line. Fallback: Meta's 1 m global
+  canopy height map (CC BY 4.0).
+- **Wildlife:** no data source places individual animals; they'll be placed by
+  real habitat (deer in the woods and field edges, geese and ducks on the lake,
+  owls in the ravines, crows in town), sounds from the libraries only.
 
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is

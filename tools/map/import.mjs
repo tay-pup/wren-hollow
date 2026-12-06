@@ -464,6 +464,49 @@ const map = {
   buildingFields: ['cx', 'cz', 'w', 'd', 'face', 'h', 'area', 'src', 'street', 'use'],
   buildings: houses,
 };
+// ---- the 1 m lidar core (tools/map/fetch_lidar.mjs) ------------------------------------
+// Int16 centimetres relative to the start's ground, row-major north row first, each row
+// stored as differences from the previous sample (the first as is), then gzipped:
+// smooth ground compresses to a fraction of its size. Pixels are exactly 1 game metre.
+const LIDAR = path.join(SRC, 'lidar');
+if (fs.existsSync(LIDAR)) {
+  const blocks = fs.readdirSync(LIDAR).map((f) => /^b_(-?\d+)_(-?\d+)\.tif$/.exec(f)).filter(Boolean)
+    .map((m) => ({ x: +m[1], z: +m[2], file: path.join(LIDAR, m[0]) }));
+  const dx0 = Math.min(...blocks.map((b) => b.x)), dz0 = Math.min(...blocks.map((b) => b.z));
+  const BS = 1024;
+  const dnx = Math.max(...blocks.map((b) => b.x)) + BS - dx0, dnz = Math.max(...blocks.map((b) => b.z)) + BS - dz0;
+  const det = new Int16Array(dnx * dnz);
+  let holes = 0, dlo = Infinity, dhi = -Infinity;
+  for (const b of blocks) {
+    const d = readDEM(b.file);   // its own georeference: resampled onto the 1 m grid
+    for (let j = 0; j < BS; j++) for (let i = 0; i < BS; i++) {
+      const lon = LON0 + (b.x + i + 0.5) / M_LON, lat = LAT0 - (b.z + j + 0.5) / M_LAT;
+      let v = demAt(d, lon, lat);
+      if (!(v > -1000 && v < 10000)) {          // no data: the coarse DEM fills it
+        holes++;
+        v = demAt(dem, lon, lat);
+      }
+      const h = v - ground0;
+      dlo = Math.min(dlo, h); dhi = Math.max(dhi, h);
+      det[(b.z - dz0 + j) * dnx + (b.x - dx0 + i)] = Math.round(h * 100);
+    }
+  }
+  // 5 cm steps (finer than anything you can see), each sample stored as its difference
+  // from the plane through its left, upper and upper-left neighbours (left/up on the edges).
+  const Q = 5;
+  for (let k = 0; k < det.length; k++) det[k] = Math.round(det[k] / Q);
+  const enc = new Int16Array(det.length);
+  for (let j = 0; j < dnz; j++) for (let i = 0; i < dnx; i++) {
+    const k = j * dnx + i;
+    const pred = i && j ? det[k - 1] + det[k - dnx] - det[k - dnx - 1] : i ? det[k - 1] : j ? det[k - dnx] : 0;
+    enc[k] = det[k] - pred;
+  }
+  fs.writeFileSync(path.join(OUT, 'detail.i16.gz'), zlib.gzipSync(Buffer.from(enc.buffer), { level: 9 }));
+  map.detail = { file: 'detail.i16.gz', x0: dx0, z0: dz0, nx: dnx, nz: dnz, cell: 1, step: Q / 100,
+    units: 'Int16 steps of 5 cm, plane-predicted residuals (left + up - upleft), gzip',
+    source: 'USGS 3DEP 1 m lidar DEM, MI_Muskegon_2015 (bare earth, April 2016)' };
+  console.log(`lidar core ${dnx} x ${dnz} @ 1 m (x ${dx0}..${dx0 + dnx}, z ${dz0}..${dz0 + dnz}); relief ${dlo.toFixed(2)} .. ${dhi.toFixed(2)} m; holes ${holes}; ${(fs.statSync(path.join(OUT, 'detail.i16.gz')).size / 1e6).toFixed(1)} MB`);
+}
 fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
 
 const kb = (f) => (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0) + ' KB';

@@ -31,7 +31,9 @@ export class Terrain {
     // With the real map (MapData) the ground, cover and canopy come from it.
     this.map = map;
     this.size = map ? 32768 : size;
-    this.minTile = minTile;
+    // The real map's 1 m lidar core gets 32 m tiles at your feet (1 m spacing), so the
+    // ground you see is the ground you walk on and things are placed on.
+    this.minTile = map?.detail ? 32 : minTile;
     this.townRadius = townRadius;
     this.detail = 2.8;
     this.viewDist = 6000;
