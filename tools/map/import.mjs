@@ -507,6 +507,111 @@ if (fs.existsSync(LIDAR)) {
     source: 'USGS 3DEP 1 m lidar DEM, MI_Muskegon_2015 (bare earth, April 2016)' };
   console.log(`lidar core ${dnx} x ${dnz} @ 1 m (x ${dx0}..${dx0 + dnx}, z ${dz0}..${dz0 + dnz}); relief ${dlo.toFixed(2)} .. ${dhi.toFixed(2)} m; holes ${holes}; ${(fs.statSync(path.join(OUT, 'detail.i16.gz')).size / 1e6).toFixed(1)} MB`);
 }
+// ---- the trees of the core (tools/map/fetch_chm.mjs) -------------------------------------
+// Meta/WRI's 1 m canopy height map, resampled onto the lidar core's 1 m grid. Every crown
+// is a local peak of the (lightly smoothed) canopy: its position, its height, and its
+// crown radius (how far out the canopy stays above half the peak). Peaks on roads, in
+// buildings or in water are dropped. Written as trees.bin.gz: Int16 x and z (decimetres),
+// Uint8 height (quarter metres) and crown radius (decimetres), as four arrays in a row;
+// and canopy.u8.gz: the smoothed canopy height (whole metres) on a 2 m grid, which the
+// game uses for the understory and the forest floor.
+const CHMJ = path.join(SRC, 'chm', 'chm_core.json');
+if (map.detail && fs.existsSync(CHMJ)) {
+  const J = JSON.parse(fs.readFileSync(CHMJ, 'utf8'));
+  const C = fs.readFileSync(path.join(SRC, 'chm', 'chm_core.bin'));
+  const RM = 6378137;
+  const D = map.detail, N = D.nx, NZ = D.nz;
+  const chmAt = (x, z) => {
+    const lon = LON0 + x / M_LON, lat = LAT0 - z / M_LAT;
+    const mx = RM * lon * Math.PI / 180, my = RM * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const fx = (mx - J.mx0) / J.px - 0.5, fy = (J.my0 - my) / J.px - 0.5;
+    const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j;
+    const g = (a, b) => (a < 0 || b < 0 || a >= J.width || b >= J.height ? 0 : C[b * J.width + a]);
+    return (g(i, j) * (1 - tx) + g(i + 1, j) * tx) * (1 - ty) + (g(i, j + 1) * (1 - tx) + g(i + 1, j + 1) * tx) * ty;
+  };
+  // where no tree can stand: roads (plus a metre), buildings (plus half a metre), water
+  const blocked = new Uint8Array(N * NZ);
+  const mark = (x, z) => { const i = Math.floor(x - D.x0), j = Math.floor(z - D.z0); if (i >= 0 && j >= 0 && i < N && j < NZ) blocked[j * N + i] = 1; };
+  for (const r of roads) {
+    const hw = r.w / 2 + 1;
+    for (let k = 1; k < r.pts.length; k++) {
+      const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k], L = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let s = 0; s <= L; s += 0.5) for (let o = -hw; o <= hw; o += 0.5) mark(ax + (bx - ax) * s / L + nx * o, az + (bz - az) * s / L + nz * o);
+    }
+  }
+  for (const b of houses) {
+    const [cx, cz, w, d, face] = b, fx = Math.cos(face), fz = Math.sin(face);
+    for (let a = -d / 2 - 0.5; a <= d / 2 + 0.5; a += 0.5) for (let c = -w / 2 - 0.5; c <= w / 2 + 0.5; c += 0.5) mark(cx + fx * a - fz * c, cz + fz * a + fx * c);
+  }
+  // the canopy on the 1 m grid, smoothed once with a 3x3 box (crowns, not pixels)
+  let G = new Float32Array(N * NZ);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < N; i++) {
+    const x = D.x0 + i + 0.5, z = D.z0 + j + 0.5;
+    G[j * N + i] = coverAt(nlcd, LON0 + x / M_LON, LAT0 - z / M_LAT) === 11 ? 0 : chmAt(x, z);
+  }
+  const box = (A) => {
+    const B = new Float32Array(A.length);
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < N; i++) {
+      let s = 0, c = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const ii = i + a, jj = j + b;
+        if (ii >= 0 && jj >= 0 && ii < N && jj < NZ) { s += A[jj * N + ii]; c++; }
+      }
+      B[j * N + i] = s / c;
+    }
+    return B;
+  };
+  const S = box(G);
+  // crown peaks: highest within a radius that grows with the tree (ties go to the first)
+  const tx = [], tz = [], th = [], tr = [];
+  const DIRS = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
+  for (let j = 4; j < NZ - 4; j++) for (let i = 4; i < N - 4; i++) {
+    const k = j * N + i, h = S[k];
+    if (h < 3 || blocked[k]) continue;
+    const rad = Math.min(3, Math.max(2, Math.round(1 + h * 0.08)));
+    let peak = true;
+    for (let b = -rad; b <= rad && peak; b++) for (let a = -rad; a <= rad; a++) {
+      if ((!a && !b) || a * a + b * b > rad * rad + 0.5) continue;
+      const v = S[k + b * N + a];
+      if (v > h || (v === h && (b < 0 || (b === 0 && a < 0)))) { peak = false; break; }
+    }
+    if (!peak) continue;
+    let rs = 0;
+    for (const [dx, dz] of DIRS) {
+      let r = 1, last = h;
+      for (; r < 9; r++) {
+        const ii = Math.round(i + dx * r), jj = Math.round(j + dz * r);
+        if (ii < 0 || jj < 0 || ii >= N || jj >= NZ) break;
+        const v = S[jj * N + ii];
+        if (v < h * 0.5 || v > last + 0.3) break;
+        last = v;
+      }
+      rs += r;
+    }
+    tx.push(Math.round((D.x0 + i + 0.5) * 10)); tz.push(Math.round((D.z0 + j + 0.5) * 10));
+    th.push(Math.min(255, Math.round(Math.max(h, G[k]) * 4))); tr.push(Math.min(255, Math.round(rs / 8 * 10)));
+  }
+  const n = tx.length;
+  const tb = Buffer.alloc(n * 6);
+  Buffer.from(Int16Array.from(tx).buffer).copy(tb, 0);
+  Buffer.from(Int16Array.from(tz).buffer).copy(tb, n * 2);
+  Buffer.from(Uint8Array.from(th).buffer).copy(tb, n * 4);
+  Buffer.from(Uint8Array.from(tr).buffer).copy(tb, n * 5);
+  fs.writeFileSync(path.join(OUT, 'trees.bin.gz'), zlib.gzipSync(tb, { level: 9 }));
+  // the canopy on a 2 m grid, for the understory and the forest floor
+  const cn = N / 2, cz = NZ / 2, can = new Uint8Array(cn * cz);
+  for (let j = 0; j < cz; j++) for (let i = 0; i < cn; i++) {
+    const k = j * 2 * N + i * 2;
+    can[j * cn + i] = Math.min(255, Math.round((S[k] + S[k + 1] + S[k + N] + S[k + N + 1]) / 4));
+  }
+  fs.writeFileSync(path.join(OUT, 'canopy.u8.gz'), zlib.gzipSync(Buffer.from(can.buffer), { level: 9 }));
+  map.trees = { file: 'trees.bin.gz', count: n, layout: 'Int16 x dm[n], Int16 z dm[n], Uint8 height /4 m[n], Uint8 crown radius dm[n]',
+    canopy: { file: 'canopy.u8.gz', x0: D.x0, z0: D.z0, nx: cn, nz: cz, cell: 2, units: 'metres' },
+    source: 'Meta/WRI global canopy height 1 m v1 (Tolan et al. 2024, CC BY 4.0); crowns found by import.mjs' };
+  const hs = th.map((v) => v / 4).sort((a, b) => a - b);
+  console.log(`trees in the core: ${n} (height median ${hs[n >> 1]} m, 90% ${hs[Math.floor(n * 0.9)]} m); trees.bin.gz ${(fs.statSync(path.join(OUT, 'trees.bin.gz')).size / 1e6).toFixed(2)} MB, canopy.u8.gz ${(fs.statSync(path.join(OUT, 'canopy.u8.gz')).size / 1e6).toFixed(2)} MB`);
+}
 fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
 
 const kb = (f) => (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0) + ' KB';

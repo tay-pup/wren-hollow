@@ -126,6 +126,7 @@ export function buildFruitport(world, ctx) {
   const rng = new RNG(49415);
   const tier = game.settings.tier || 'high';
   const R = RANGES[tier] || RANGES.high;
+  const FILL = { chromebook: 0.45, low: 0.65, medium: 0.85 }[tier] ?? 1;   // the seeded understory, thinned on small machines
   const near = {};
 
   world.streets = [];
@@ -313,11 +314,79 @@ export function buildFruitport(world, ctx) {
     return hit;
   };
   const TR = Math.max(700, (game.settings.get('forestDistance') ?? 600) + 160), step = 6;
-  let trees = 0;
+  let trees = 0, realTrees = 0;
+
+  // The kind of tree for a spot: from its land-cover class (hardwoods bare in December,
+  // pines and spruce full), with each variant's own height so a measured tree can be
+  // scaled to its real height.
+  const BASE = { pine_0: 13, pine_1: 15.5, pine_2: 18, pine_3: 20.5, bare_a: 13, bare_b: 10, bare_c: 16, snag: 11, yard_pine: 11 };
+  const kindFor = (c, h) => {
+    const pine = () => `pine_${Math.min(3, Math.max(0, Math.round((h - 13) / 2.5)))}`;
+    const bare = () => (h < 11.5 ? 'bare_b' : h < 14.5 ? rng.pick(['bare_a', 'bare_b']) : rng.pick(['bare_a', 'bare_c']));
+    if (c === 42) return rng.chance(0.08) ? bare() : pine();
+    if (c === 43) return rng.chance(0.5) ? pine() : bare();
+    if (c === 90) return rng.chance(0.15) ? 'snag' : rng.chance(0.3) ? pine() : bare();
+    if (c === 41) return rng.chance(0.12) ? pine() : bare();
+    if (c >= 21 && c <= 24) return rng.chance(0.2) ? (h < 14 ? 'yard_pine' : pine()) : bare();
+    return rng.chance(0.15) ? pine() : bare();
+  };
+  const plant = (id, x, z, h) => {
+    const sc = Math.min(2.1, Math.max(0.35, h / BASE[id]));
+    world.place(id, x, world.heightAt(x, z) - 0.2, z, rng.float(0, 6.28), sc, rng.float(0.8, 1.15));
+    trees++;
+  };
+
+  // The core: every measured crown where it really stands, at its real height, then the
+  // smaller trees under the measured canopy (no free data places those one by one, so
+  // they're seeded, but only where the canopy really is and never taller than it).
+  const real = map.trees;
+  const trunks = new Map();                 // 4 m buckets of the measured trunks
+  const tkey = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+  const nearTrunk = (x, z, r) => {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = trunks.get(`${Math.floor(x / 4) + a},${Math.floor(z / 4) + b}`);
+      if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - z) < r) return true;
+    }
+    return false;
+  };
+  if (real) {
+    for (let i = 0; i < real.n; i++) {
+      const x = real.x[i] / 10, z = real.z[i] / 10, h = real.h[i] / 4;
+      if (Math.hypot(x, z) > TR) continue;
+      if (occupied(x, z, 0.8)) continue;
+      plant(kindFor(map.coverAt(x, z), h), x, z, h);
+      const k = tkey(x, z);
+      let l = trunks.get(k);
+      if (!l) trunks.set(k, (l = []));
+      l.push(x, z);
+      realTrees++;
+    }
+    for (let gz = -TR; gz < TR; gz += 4) {
+      for (let gx = -TR; gx < TR; gx += 4) {
+        const x = gx + rng.float(-1.8, 1.8), z = gz + rng.float(-1.8, 1.8);
+        if (Math.hypot(x, z) > TR) continue;
+        const cv = map.canopyAt(x, z);
+        if (cv < 0) continue;
+        if (cv < 5) {                                   // low canopy: brush and young trees
+          if (cv < 2 || !rng.chance(0.18)) continue;
+          if (map.nearestRoad(x, z, {}, near).d < 1.5 || occupied(x, z, 1.5)) continue;
+          if (rng.chance(0.75)) world.place(rng.pick(['shrub', 'shrub_b']), x, world.heightAt(x, z) - 0.1, z, rng.float(0, 6.28), rng.float(0.7, 1.2), 1);
+          else plant('bare_b', x, z, Math.max(4, cv + rng.float(0, 2)));
+          continue;
+        }
+        if (!rng.chance(0.42 * FILL)) continue;
+        if (nearTrunk(x, z, 2.6)) continue;
+        if (map.nearestRoad(x, z, {}, near).d < 1.5 || occupied(x, z, 1.2)) continue;
+        plant(kindFor(map.coverAt(x, z), cv), x, z, cv * rng.float(0.45, 0.85));
+      }
+    }
+  }
+  const inCore = (x, z) => real && map.canopyAt(x, z) >= 0;
+
   for (let gz = -TR; gz < TR; gz += step) {
     for (let gx = -TR; gx < TR; gx += step) {
       const x = gx + rng.float(-2.6, 2.6), z = gz + rng.float(-2.6, 2.6);
-      if (Math.hypot(x, z) > TR) continue;
+      if (Math.hypot(x, z) > TR || inCore(x, z)) continue;
       const c = map.coverAt(x, z);
       const patch = 0.6 + fbm2(x * 0.012, z * 0.012, 3) * 0.8;      // clearings and thickets
       let density, pick;
@@ -393,6 +462,6 @@ export function buildFruitport(world, ctx) {
   // The village keeps the town look (the zone the story's atmosphere switches use).
   world.zones.add({ id: 'alder_town', minX: -1500, maxX: 1300, minZ: -1400, maxZ: 1200, atmosphere: 'alder_fog', priority: 1 });
 
-  world.mapStats = { houses: full, buildings: simple, lamps, trees, tier };
+  world.mapStats = { houses: full, buildings: simple, lamps, trees, realTrees, tier };
   console.info('[fruitport] built', world.mapStats);
 }

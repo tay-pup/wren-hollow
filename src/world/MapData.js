@@ -18,15 +18,19 @@ const DETAIL_BLEND = 150; // metres over which the lidar core fades into the 10 
 
 // The lidar core file: gzipped Int16 residuals from a plane predictor (import.mjs).
 // Decoded in place into heights, in steps of D.step metres.
-async function loadDetail(url, D) {
+// A gzipped file as an ArrayBuffer. A host may already have undone the gzip
+// (Content-Encoding); otherwise it's unzipped here.
+async function loadGz(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  let buf = await res.arrayBuffer();
+  const buf = await res.arrayBuffer();
   const b = new Uint8Array(buf, 0, 2);
-  // A host may already have undone the gzip (Content-Encoding); otherwise unzip here.
-  if (b[0] === 0x1f && b[1] === 0x8b) {
-    buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  }
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+async function loadDetail(url, D) {
+  const buf = await loadGz(url);
   const a = new Int16Array(buf), n = D.nx;
   if (a.length !== D.nx * D.nz) throw new Error(`${url}: expected ${D.nx * D.nz} samples, got ${a.length}`);
   for (let i = 1; i < n; i++) a[i] += a[i - 1];
@@ -41,15 +45,17 @@ async function loadDetail(url, D) {
 export class MapData {
   static async load(base = 'assets/map/fruitport/') {
     const json = await fetch(base + 'map.json').then((r) => r.json());
-    const [h, c, d] = await Promise.all([
+    const [h, c, d, t, cn] = await Promise.all([
       fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
       fetch(base + 'cover.bin').then((r) => r.arrayBuffer()),
       json.detail ? loadDetail(base + json.detail.file, json.detail) : null,
+      json.trees ? loadGz(base + json.trees.file) : null,
+      json.trees ? loadGz(base + json.trees.canopy.file) : null,
     ]);
-    return new MapData(json, new Int16Array(h), new Uint8Array(c), d);
+    return new MapData(json, new Int16Array(h), new Uint8Array(c), d, t, cn);
   }
 
-  constructor(json, height, cover, detail = null) {
+  constructor(json, height, cover, detail = null, trees = null, canopy = null) {
     this.json = json;
     const g = json.grid;
     this.x0 = g.x0; this.z0 = g.z0; this.nx = g.nx; this.nz = g.nz; this.cell = g.cell;
@@ -62,6 +68,19 @@ export class MapData {
       this.detail = detail;
       this.dx0 = D.x0; this.dz0 = D.z0; this.dnx = D.nx; this.dnz = D.nz; this.dstep = D.step;
       this.dx1 = D.x0 + D.nx; this.dz1 = D.z0 + D.nz;
+    }
+    // The core's real trees (import.mjs): every crown's position, height and radius,
+    // and the canopy height on a 2 m grid (Meta/WRI canopy height map, CC BY 4.0).
+    if (trees && canopy) {
+      const T = json.trees, n = T.count;
+      this.trees = {
+        n,
+        x: new Int16Array(trees, 0, n), z: new Int16Array(trees, n * 2, n),
+        h: new Uint8Array(trees, n * 4, n), r: new Uint8Array(trees, n * 5, n),
+      };
+      const K = T.canopy;
+      this.canopy = new Uint8Array(canopy);
+      this.cx0 = K.x0; this.cz0 = K.z0; this.cnx = K.nx; this.cnz = K.nz; this.ccell = K.cell;
     }
     this.named = json.named;
     this.roads = json.roads;
@@ -173,6 +192,14 @@ export class MapData {
     if (rough > 0) h += (fbm2(x * 0.03 + 3.1, z * 0.03 - 7.4, 2) - 0.5) * 0.35 * rough;
     if (out > 0) h += (fbm2(x * 0.002, z * 0.002, 3) - 0.5) * 18 * smoothstep(0, margin * 3, out);
     return h;
+  }
+
+  // Canopy height in metres where the core has it, -1 elsewhere.
+  canopyAt(x, z) {
+    if (!this.canopy) return -1;
+    const i = Math.floor((x - this.cx0) / this.ccell), j = Math.floor((z - this.cz0) / this.ccell);
+    if (i < 0 || j < 0 || i >= this.cnx || j >= this.cnz) return -1;
+    return this.canopy[j * this.cnx + i];
   }
 
   // ---- roads -----------------------------------------------------------------------

@@ -83,6 +83,9 @@ export class Terrain {
   // past the tree draw distance.
   forestAt(x, z, h, slope) {
     if (this.map) {
+      // In the core: the measured canopy (woods where it's tall, nothing where it isn't).
+      const cv = this.map.canopyAt(x, z);
+      if (cv >= 0) return smoothstep(4, 11, cv) * (0.85 + noise2(x * 0.02, z * 0.02) * 0.15);
       const c = this.map.coverAt(x, z);
       if (!isForest(c)) return c === 52 ? 0.25 : 0;
       return (c === 90 ? 0.7 : 0.85) + noise2(x * 0.02, z * 0.02) * 0.15;
