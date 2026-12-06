@@ -10,6 +10,7 @@ const TILE = 256;
 const LEVELS = [0.5, 1, 2, 4, 8, 16, 32];          // metres per pixel
 const MINI_LEVEL = 2;                               // 2 m/px in the corner map
 const MAX_TILES_PER_FRAME = 2;
+const AREA_KEY = 'wren.playArea';
 
 const ROAD = {
   highway: ['#2a2a2c', '#77746c'], ramp: ['#2a2a2c', '#77746c'], main: ['#2e2e31', '#8a877f'],
@@ -52,7 +53,20 @@ export class MiniMap {
     this.near = {};
     this.infoTimer = 0;
 
+    // The play area (assets/map/fruitport/play_area.json), editable here with B.
+    // Edits stay in this browser (localStorage) until they're copied into the file.
+    this.editing = false;
+    this.drag = -1;
+    this.area = null;
+    if (this.map?.playArea) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(AREA_KEY) || 'null'); } catch { /* none */ }
+      this.area = (saved && saved.length >= 3 ? saved : this.map.playArea.outline).map((p) => p.slice());
+      this.edited = !!saved;
+    }
+
     if (this.map) this.prepare();
+    if (this.area) this.findCrossings();
     this.bindBig();
   }
 
@@ -172,7 +186,10 @@ export class MiniMap {
   }
 
   pump() {
-    for (let n = 0; n < MAX_TILES_PER_FRAME && this.queue.length; n++) {
+    // coarse tiles first (they stand in for the fine ones), more per frame with the big map open
+    if (this.queue.length > 1) this.queue.sort((a, b) => b[0] - a[0]);
+    const per = this.expanded ? MAX_TILES_PER_FRAME * 3 : MAX_TILES_PER_FRAME;
+    for (let n = 0; n < per && this.queue.length; n++) {
       const [li, tx, tz, key] = this.queue.shift();
       this.tiles.set(key, this.renderTile(li, tx, tz));
       this.queued.delete(key);
@@ -188,8 +205,18 @@ export class MiniMap {
     const t0x = Math.floor(left / span), t1x = Math.floor((left + w * mpp) / span);
     const t0z = Math.floor(top / span), t1z = Math.floor((top + h * mpp) / span);
     for (let tz = t0z; tz <= t1z; tz++) for (let tx = t0x; tx <= t1x; tx++) {
+      const dx = Math.round((tx * span - left) / mpp), dy = Math.round((tz * span - top) / mpp);
       const t = this.tile(li, tx, tz);
-      if (t) ctx.drawImage(t, Math.round((tx * span - left) / mpp), Math.round((tz * span - top) / mpp));
+      if (t) { ctx.drawImage(t, dx, dy); continue; }
+      // not drawn yet: the same ground from the nearest coarser tile that is, scaled up
+      for (let L = li + 1; L < LEVELS.length; L++) {
+        const span2 = TILE * LEVELS[L], ux = Math.floor(tx * span / span2), uz = Math.floor(tz * span / span2);
+        const t2 = this.tile(L, ux, uz);
+        if (!t2) continue;
+        const k = LEVELS[L];
+        ctx.drawImage(t2, (tx * span - ux * span2) / k, (tz * span - uz * span2) / k, span / k, span / k, dx, dy, TILE + 1, TILE + 1);
+        break;
+      }
     }
     return { left, top, mpp };
   }
@@ -212,6 +239,12 @@ export class MiniMap {
   bindBig() {
     const c = this.bigCanvas, M = this.mouse;
     c.addEventListener('mousemove', (e) => {
+      if (this.drag >= 0) {
+        const w = this.toWorld(e.clientX, e.clientY);
+        this.area[this.drag][0] = Math.round(w.x); this.area[this.drag][1] = Math.round(w.z);
+        M.x = e.clientX; M.y = e.clientY; M.dragged = true;
+        return;
+      }
       if (M.down) {
         const mpp = LEVELS[this.level];
         this.cx -= (e.clientX - M.x) * mpp; this.cz -= (e.clientY - M.y) * mpp;
@@ -219,11 +252,32 @@ export class MiniMap {
       }
       M.x = e.clientX; M.y = e.clientY;
     });
-    c.addEventListener('mousedown', (e) => { M.down = true; M.dragged = false; M.sx = M.x = e.clientX; M.sy = M.y = e.clientY; });
+    c.addEventListener('mousedown', (e) => {
+      M.sx = M.x = e.clientX; M.sy = M.y = e.clientY; M.dragged = false;
+      if (this.editing && e.button === 0) {
+        const v = this.vertexAt(e.clientX, e.clientY);
+        if (v >= 0) { this.drag = v; return; }
+        const m = this.midpointAt(e.clientX, e.clientY);
+        if (m >= 0) {           // a new point on that edge
+          const a = this.area[m], b = this.area[(m + 1) % this.area.length];
+          this.area.splice(m + 1, 0, [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)]);
+          this.drag = m + 1;
+          return;
+        }
+      }
+      if (e.button === 0) M.down = true;
+    });
+    c.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!this.editing || this.area.length <= 3) return;
+      const v = this.vertexAt(e.clientX, e.clientY);
+      if (v >= 0) { this.area.splice(v, 1); this.saveArea(); }
+    });
     window.addEventListener('mouseup', (e) => {
+      if (this.drag >= 0) { this.drag = -1; this.saveArea(); return; }
       if (!M.down) return;
       M.down = false;
-      if (!M.dragged && this.expanded && e.target === c) {
+      if (!M.dragged && this.expanded && !this.editing && e.target === c) {
         const p = this.toWorld(e.clientX, e.clientY);
         this.game.devMode?.teleport(p.x, p.z);
       }
@@ -235,6 +289,120 @@ export class MiniMap {
       const after = this.toWorld(e.clientX, e.clientY);
       this.cx += before.x - after.x; this.cz += before.z - after.z;
     }, { passive: false });
+  }
+
+  toScreen(x, z) {
+    const r = this.bigCanvas.getBoundingClientRect(), mpp = LEVELS[this.level];
+    return [r.left + r.width / 2 + (x - this.cx) / mpp, r.top + r.height / 2 + (z - this.cz) / mpp];
+  }
+
+  vertexAt(sx, sy) {
+    for (let i = 0; i < this.area.length; i++) {
+      const [px, py] = this.toScreen(this.area[i][0], this.area[i][1]);
+      if (Math.hypot(px - sx, py - sy) < 9) return i;
+    }
+    return -1;
+  }
+
+  midpointAt(sx, sy) {
+    for (let i = 0; i < this.area.length; i++) {
+      const a = this.area[i], b = this.area[(i + 1) % this.area.length];
+      const [px, py] = this.toScreen((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      if (Math.hypot(px - sx, py - sy) < 8) return i;
+    }
+    return -1;
+  }
+
+  saveArea() {
+    try { localStorage.setItem(AREA_KEY, JSON.stringify(this.area)); } catch { /* storage blocked */ }
+    this.edited = true;
+    this.findCrossings();
+  }
+
+  resetArea() {
+    try { localStorage.removeItem(AREA_KEY); } catch { /* storage blocked */ }
+    this.area = this.map.playArea.outline.map((p) => p.slice());
+    this.edited = false;
+    this.findCrossings();
+  }
+
+  // Every place a road crosses the line: each needs a closure in the world.
+  findCrossings() {
+    const A = this.area, out = [];
+    for (const r of this.map.roads) {
+      if (r.kind === 'path' || r.kind === 'track') continue;
+      for (let k = 1; k < r.pts.length; k++) {
+        const [px, pz] = r.pts[k - 1], [qx, qz] = r.pts[k];
+        for (let i = 0; i < A.length; i++) {
+          const [ax, az] = A[i], [bx, bz] = A[(i + 1) % A.length];
+          const d = (qx - px) * (bz - az) - (qz - pz) * (bx - ax);
+          if (!d) continue;
+          const t = ((ax - px) * (bz - az) - (az - pz) * (bx - ax)) / d;
+          const u = ((ax - px) * (qz - pz) - (az - pz) * (qx - px)) / d;
+          if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push({ x: px + (qx - px) * t, z: pz + (qz - pz) * t, kind: r.kind, name: r.street || r.ref || '' });
+        }
+      }
+    }
+    this.crossings = out;
+    let a = 0;
+    for (let i = 0; i < A.length; i++) { const [p, q] = A[i], [u, v] = A[(i + 1) % A.length]; a += p * v - u * q; }
+    this.areaKm2 = Math.abs(a) / 2e6;
+  }
+
+  insideArea(x, z) {
+    const A = this.area;
+    let inside = false;
+    for (let i = 0, j = A.length - 1; i < A.length; j = i++) {
+      const [xi, zi] = A[i], [xj, zj] = A[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  drawArea2(ctx, W, H, S, big) {
+    if (!this.area) return;
+    // outside the play area dimmed
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    this.area.forEach(([x, z], i) => { const [px, py] = S(x, z); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(8,6,14,0.45)';
+    ctx.fill('evenodd');
+    ctx.restore();
+    // the official village limits, dotted
+    const V = this.map.playArea.village;
+    if (big && V) {
+      ctx.setLineDash([4, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,220,120,0.8)';
+      ctx.beginPath();
+      V.forEach(([x, z], i) => { const [px, py] = S(x, z); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // the line
+    ctx.lineWidth = big ? 2.5 : 2; ctx.strokeStyle = '#ff4a3a';
+    ctx.beginPath();
+    this.area.forEach(([x, z], i) => { const [px, py] = S(x, z); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+    ctx.closePath(); ctx.stroke();
+    if (!big) return;
+    // road crossings: the closures to build
+    for (const c of this.crossings) {
+      const [px, py] = S(c.x, c.z);
+      ctx.fillStyle = c.kind === 'drive' ? '#d08a3a' : '#ffb020';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+      const r = c.kind === 'drive' ? 3 : 5;
+      ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+    }
+    if (this.editing) {
+      for (let i = 0; i < this.area.length; i++) {
+        const a = this.area[i], b = this.area[(i + 1) % this.area.length];
+        const [px, py] = S(a[0], a[1]);
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const [mx, my] = S((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
 
   toWorld(sx, sy) {
@@ -277,6 +445,8 @@ export class MiniMap {
     if (!this.expanded) {
       const ctx = this.mctx, W = this.mini.width;
       this.drawArea(ctx, W, W, p.x, p.z, MINI_LEVEL);
+      const mpp = LEVELS[MINI_LEVEL];
+      this.drawArea2(ctx, W, W, (x, z) => [W / 2 + (x - p.x) / mpp, W / 2 + (z - p.z) / mpp], false);
       this.arrow(ctx, W / 2, W / 2, yaw, 8);
       ctx.fillStyle = '#fff'; ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
       ctx.fillText('N', W / 2 - 4, 12);
@@ -287,6 +457,9 @@ export class MiniMap {
     const c = this.bigCanvas, ctx = this.bctx, W = c.width, H = c.height;
     const { left, top, mpp } = this.drawArea(ctx, W, H, this.cx, this.cz, this.level);
     const S = (x, z) => [(x - left) / mpp, (z - top) / mpp];
+    if (this.game.input.pressedKeys.has('KeyB') && this.area) this.editing = !this.editing;
+    if (this.editing && this.game.input.pressedKeys.has('KeyR')) this.resetArea();
+    this.drawArea2(ctx, W, H, S, true);
     // street names
     if (mpp <= 4) {
       ctx.font = `${mpp <= 1 ? 13 : 11}px ui-sans-serif, Segoe UI, sans-serif`;
@@ -321,7 +494,10 @@ export class MiniMap {
     if (this.infoTimer <= 0) {
       this.infoTimer = 0.15;
       const w = this.toWorld(this.mouse.x, this.mouse.y);
-      this.bigInfo.textContent = `${this.describe(w.x, w.z)}      wheel zoom · drag pan · click teleport · M close`;
+      const area = this.area ? `play area ${this.areaKm2.toFixed(2)} km², ${this.crossings.filter((c) => c.kind !== 'drive').length} road + ${this.crossings.filter((c) => c.kind === 'drive').length} driveway crossings${this.edited ? ' (edited, saved in this browser)' : ''}` : '';
+      this.bigInfo.textContent = this.editing
+        ? `EDITING THE PLAY AREA · drag a point · drag a small dot to add one · right-click a point to remove · R reset · B done      ${area}`
+        : `${this.describe(w.x, w.z)}   ${area}      wheel zoom · drag pan · click teleport · B edit area · M close`;
     }
   }
 }

@@ -23,10 +23,21 @@ updating it and pushing.** Local sessions: `git pull` first.
   91,965 crowns at their real spot and height, evergreen vs hardwood from the
   leaf-off returns; young understory seeded under them. Ultra 14k real trees in
   range (28k total), Chromebook 5.6k (8.5k). CITY.md "Accuracy plan".
-- **Fix queue (owner):** the dev map's tiles load oddly and zooming out looks wrong:
-  make zoom smooth and clean (draw the nearest cached level scaled while the exact
-  level's tiles come in, fractional zoom between levels, a coarse overview level
-  for far out, more tiles per frame when the map is open).
+- **Play area line, proposal v1** (`assets/map/fruitport/play_area.json`, CITY.md "Play
+  area"): village limits + Calvary, middle school, north gas stations, Pomona Park,
+  library; 3.67 km², 22 road crossings. The owner edits it on the dev map (F8, M, B);
+  edits live in localStorage until copied into the file. Not enforced in game yet.
+- **Owner, next after the line: the big upgrade.** Every house, school, gas station,
+  store and parking lot accurate and at real size: real house models, porches, doors,
+  windows (with reflections), stairs, rocks and other props. Bugs to fix on the way:
+  schools reach into the road (one min-area rectangle per footprint: use the real
+  OSM/Microsoft polygons), and hundreds of driveways, trash cans and mailboxes are
+  wrongly placed (they're seeded per house: use OSM `service=driveway` and the
+  Street View survey instead).
+- **Fix queue (owner):** the dev map's tiles load oddly and zooming out looks wrong
+  (partly fixed: coarse tiles stand in while fine ones load, faster loading with the
+  map open; still to do:
+  smooth fractional zoom between levels).
 - **Dev mode:** F8 then type `tay_pup` (remembered per browser; F8 toggles after).
   V fly (wheel = speed), T time (night/dawn/day/dusk), G weather, H home, N next
   place, M full map (wheel zoom, drag, click teleport, M/Esc close). Corner minimap

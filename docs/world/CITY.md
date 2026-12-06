@@ -111,6 +111,20 @@ stays larger so there's real scenery past the closures; the player can't reach i
 The boundary line is drawn with the owner on the dev map (M) before more of the
 township gets detailed, so detail goes only where the player can go.
 
+**The line: `assets/map/fruitport/play_area.json`** (`outline`, game metres). Proposal
+v1 (2026-12-06): the official village limits (OSM relation 134763, 2.6 km², kept as
+`village` and drawn dotted) plus 180 m around Calvary, the middle school, the north
+gas stations, Pomona Park and the library: 3.67 km², about 2.1 × 2.2 km. The south
+edge runs into Spring Lake (water closes it); I-96 passes the north-east corner.
+It crosses 22 roads (South St, Brooks Rd, East/West/North Fruitport Rd, Farr Rd,
+Pontaluna, Airline, the I-96 ramps…) and 15 driveways: each gets a closure.
+**Editing it:** dev mode (F8), M, then **B**: drag a point, drag a small dot to add one,
+right-click a point to remove it, R resets. Edits are saved in that browser
+(`localStorage['wren.playArea']`) and shown in place of the file; to make them
+official, read that key (the browser pane, or ask the owner to paste
+`localStorage.getItem('wren.playArea')` from the console) into `outline`.
+The game doesn't enforce the line yet: closures come with the next steps.
+
 ## Accuracy plan (owner, 2026-12-06)
 The owner's friends know every place in Fruitport, so placement has to be right:
 - **Ground:** done for the core (lidar). Next: the rest of the township at 1 m,

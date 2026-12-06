@@ -52,7 +52,10 @@ export class MapData {
       json.trees ? loadGz(base + json.trees.file) : null,
       json.trees ? loadGz(base + json.trees.canopy.file) : null,
     ]);
-    return new MapData(json, new Int16Array(h), new Uint8Array(c), d, t, cn);
+    const m = new MapData(json, new Int16Array(h), new Uint8Array(c), d, t, cn);
+    // The play area (play_area.json): where the player can go. Optional.
+    m.playArea = await fetch(base + 'play_area.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return m;
   }
 
   constructor(json, height, cover, detail = null, trees = null, canopy = null) {
