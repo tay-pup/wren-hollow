@@ -39,7 +39,10 @@ const _v = {};
 // A band along a polyline: offsets o0..o1 across it (negative = left of travel),
 // raised yOff above the ground, cut into pieces of at most `step` metres.
 // `skip(x, z)` drops a piece (sidewalks across a side street, for example).
-function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn = null) {
+// lanes: a road with traffic. The position across it (0 at o0, 1 at o1) goes into
+// the surface id, 1.6..2.4 (all still asphalt), so the snow shader can lay tyre
+// tracks per lane and plough berms at the edges (render/WorldMaterial.js).
+function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn = null, lanes = false) {
   const n = pts.length;
   if (n < 2) return;
   // miter normals at the vertices
@@ -73,7 +76,17 @@ function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn
       if (skip && skip(cx, cz)) continue;
       const P = (x, z, mx, mz, o) => { const px = x + mx * o, pz = z + mz * o; return [px, H(px, pz) + yOff, pz]; };
       const A = P(x0, z0, m0x, m0z, o0), B = P(x0, z0, m0x, m0z, o1), C = P(x1, z1, m1x, m1z, o1), D = P(x1, z1, m1x, m1z, o0);
-      world.cell(cx, cz).clearAO().paint(color, surf, 0).quadOut(A, B, C, D, UP);
+      const cell = world.cell(cx, cz).clearAO().paint(color, surf, 0);
+      const v0 = cell.srf.length;
+      cell.quadOut(A, B, C, D, UP);
+      if (lanes) {
+        for (let q = v0; q < cell.srf.length; q += 2) {
+          const px = cell.pos[q * 1.5], pz = cell.pos[q * 1.5 + 2];
+          const dA = Math.min((px - A[0]) ** 2 + (pz - A[2]) ** 2, (px - D[0]) ** 2 + (pz - D[2]) ** 2);
+          const dB = Math.min((px - B[0]) ** 2 + (pz - B[2]) ** 2, (px - C[0]) ** 2 + (pz - C[2]) ** 2);
+          cell.srf[q + 1] = dA <= dB ? 1.6 : 2.4;
+        }
+      }
     }
   }
 }
@@ -182,7 +195,8 @@ export function buildFruitport(world, ctx) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       hf = (x, z) => ha + (hb - ha) * Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (L * L)));
     }
-    band(world, r.pts, -r.half, r.half, LIFT[r.kind] || 0.05, COLORS[r.kind] || COLORS.street, surf, step, null, hf);
+    const lanes = surf === SURF.asphalt && !isSmall(r.kind);
+    band(world, r.pts, -r.half, r.half, LIFT[r.kind] || 0.05, COLORS[r.kind] || COLORS.street, surf, step, null, hf, lanes);
     // centre line on main roads and highways
     if ((r.kind === 'main' || r.kind === 'highway') && dmin < 2500) {
       const dash = (x, z) => (Math.floor((x * 0.7 + z * 0.7) / 3) % 3 !== 0);

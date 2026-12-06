@@ -18,20 +18,22 @@ const STORE = 'wren.devmode';
 
 const TIMES = ['night', 'dawn', 'day', 'dusk'];
 // Partial atmosphere profiles laid over the place's own (content/atmospheres.js).
+// moonDir is the sun's direction by day (x east, y up, z south). December at 43° N:
+// it rises in the south-east, gets 23° up at noon and sets in the south-west.
 const TIME = {
   night: null,
   dawn: {
-    fogColor: '#8a7f8c', fogDensity: 0.012, skyTop: '#4a5370', skyHorizon: '#c99a86', cloudColor: '#8a7c86',
-    stars: 0, moonColor: '#a8928a', skyAmbient: '#6a6a80', groundAmbient: '#3a3640', exposure: 1.25,
+    fogColor: '#6e6a72', fogDensity: 0.01, skyTop: '#3c4a66', skyHorizon: '#c49c88', cloudColor: '#8a7a80',
+    stars: 0, moonColor: '#c48a66', moonDir: [0.72, 0.1, 0.68], skyAmbient: '#3e4860', groundAmbient: '#2a2a32', exposure: 1.0,
   },
   day: {
-    fogColor: '#b4b9c0', fogDensity: 0.006, haze: 0.0003, skyTop: '#8d98a6', skyHorizon: '#c3c8ce', cloudColor: '#a9afb7',
-    clouds: 0.9, stars: 0, moonColor: '#b8bcc4', skyAmbient: '#9aa2ad', groundAmbient: '#6a6a6e', exposure: 1.0,
-    bloom: 0.25, shadowTint: [0.02, 0.022, 0.026], highTint: [1, 1, 1],
+    fogColor: '#a9afb8', fogDensity: 0.005, haze: 0.0003, skyTop: '#7f8ea4', skyHorizon: '#c1c7cf', cloudColor: '#a9afb7',
+    clouds: 0.9, stars: 0, moonColor: '#a8a49c', moonDir: [0.1, 0.4, 0.91], skyAmbient: '#8a93a2', groundAmbient: '#5e6066',
+    exposure: 0.85, bloom: 0.2,
   },
   dusk: {
-    fogColor: '#5d5068', fogDensity: 0.014, skyTop: '#232a48', skyHorizon: '#a0606a', cloudColor: '#5a4458',
-    stars: 0.05, moonColor: '#8a6a70', skyAmbient: '#4a4560', groundAmbient: '#28232c', exposure: 1.35,
+    fogColor: '#4a4a5a', fogDensity: 0.012, skyTop: '#1e2846', skyHorizon: '#9a6a6e', cloudColor: '#4e4250',
+    stars: 0.05, moonColor: '#7a5a60', moonDir: [-0.74, 0.06, 0.67], skyAmbient: '#262c42', groundAmbient: '#16171e', exposure: 1.05,
   },
 };
 const WEATHERS = ['place', 'light snow', 'heavy snow', 'rain', 'clear'];

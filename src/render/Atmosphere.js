@@ -17,16 +17,20 @@ export const DEFAULT_PROFILE = {
   clouds: 0.45,
   stars: 0.25,
   moonColor: '#2f3550',
+  moonDir: [-0.55, 0.62, 0.56], // toward the moon (or the sun): x east, y up, z south
   skyAmbient: '#262640',
   groundAmbient: '#141418',
+  // The camera (2026-12-06, photoreal pass, ENGINE.md §8): AgX curve, a neutral
+  // grade, a real lens's falloff and almost no fringing. Colour comes from the
+  // light, not from a tint laid over the picture.
   exposure: 1.5,
-  saturation: 0.9,
-  contrast: 1.04,
-  shadowTint: [0.012, 0.01, 0.026],
-  highTint: [1.06, 0.97, 0.86],
-  vignette: 0.35,
-  ca: 0.012,
-  bloom: 0.6,
+  saturation: 1.0,
+  contrast: 1.0,
+  shadowTint: [0.0, 0.0, 0.0],
+  highTint: [1, 1, 1],
+  vignette: 0.22,
+  ca: 0.003,
+  bloom: 0.45,
   weather: 'none',     // none | rain | snow
   weatherAmount: 0,
   wind: 0.4,
@@ -36,7 +40,7 @@ export const DEFAULT_PROFILE = {
 const NUM_KEYS = ['fogDensity', 'fogHeightFalloff', 'fogBase', 'haze', 'scatter', 'beam', 'clouds', 'stars',
   'exposure', 'saturation', 'contrast', 'vignette', 'ca', 'bloom', 'weatherAmount', 'wind', 'snow'];
 const COLOR_KEYS = ['fogColor', 'skyTop', 'skyHorizon', 'cloudColor', 'moonColor', 'skyAmbient',
-  'groundAmbient', 'shadowTint', 'highTint'];
+  'groundAmbient', 'shadowTint', 'highTint', 'moonDir'];
 
 function toVec(c) {
   if (Array.isArray(c)) return new THREE.Vector3(c[0], c[1], c[2]);
@@ -116,6 +120,7 @@ export class Atmosphere {
 
     const lu = r.lights.uniforms;
     lu.uMoonCol.value.setRGB(c.moonColor.x, c.moonColor.y, c.moonColor.z);
+    lu.uMoonDir.value.copy(c.moonDir).normalize();
     lu.uSkyAmb.value.setRGB(c.skyAmbient.x, c.skyAmbient.y, c.skyAmbient.z);
     lu.uGroundAmb.value.setRGB(c.groundAmbient.x, c.groundAmbient.y, c.groundAmbient.z);
     lu.uSnow.value = c.snow;

@@ -111,6 +111,111 @@ varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vSurf;
 
+// ---- Snow (photoreal pass, ENGINE.md §8) ------------------------------------------
+// Fresh snow reflects about 85 % of the light; under a cold sky it reads faintly blue.
+vec3 snowAlbedo(vec3 P) {
+  return vec3(0.80, 0.84, 0.90) * (0.95 + 0.06 * vnoise(P.xz * 1.3));
+}
+// The snow's own surface, in metres: soft drifts a hand deep over a few metres,
+// low ridges the wind combs across it, and the grain of the crystals up close.
+// fine fades the small detail out with distance, before it can shimmer.
+float snowHeight(vec2 p, float fine) {
+  float h = fbm3(p * 0.31) * 0.05;
+  float across = dot(p, vec2(0.83, 0.55));
+  float ripple = sin(across * 5.2 + vnoise(p * 0.6) * 5.0) * 0.5 + 0.5;
+  h += ripple * ripple * 0.011 * vnoise(p * 0.35 + 3.0) * fine;
+  h += vnoise(p * 9.0) * 0.003 * fine;
+  return h;
+}
+// Bump from the height field without tangents (Mikkelsen 2010, "Bump mapping
+// unparametrized surfaces on the GPU"). k scales the bump; called in uniform flow
+// (it takes screen-space derivatives).
+vec3 snowBump(vec3 P, vec3 N, float dist, float k) {
+  float fine = 1.0 - smoothstep(12.0, 45.0, dist);
+  float h = snowHeight(P.xz, fine) * k;
+  vec3 dpdx = dFdx(P), dpdy = dFdy(P);
+  vec3 r1 = cross(dpdy, N), r2 = cross(N, dpdx);
+  float det = dot(dpdx, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * N - g);
+}
+// Glints: here and there an ice crystal's flat face lines up between a light
+// and the eye and flashes. Each 2.5 cm cell of snow may hold one crystal with
+// its own tilt; it flashes for the moon, the street lamps and the flashlight.
+// Most cells hold nothing: real glints are rare pin-points, not a scatter of confetti.
+// Close range only (they'd only shimmer further out).
+vec3 snowGlints(vec3 P, vec3 N, vec3 V, float dist) {
+  float near = 1.0 - smoothstep(5.0, 24.0, dist);
+  if (near <= 0.0) return vec3(0.0);
+  vec3 cell = floor(P * 70.0);
+  if (hash13(cell + 7.1) > 0.12) return vec3(0.0);
+  vec3 F = normalize(N * 1.6 + vec3(hash13(cell), hash13(cell + 3.3), hash13(cell + 5.9)) - 0.5);
+  const float SHARP = 1600.0;
+  vec3 sum = uMoonCol * pow(max(dot(F, normalize(uMoonDir + V)), 0.0), SHARP) * moonLight(P, N);
+  for (int i = 0; i < MAX_LAMPS; i++) {
+    if (i >= uLampCount) break;
+    vec3 Lv = uLampPos[i].xyz - P;
+    float d = length(Lv);
+    if (d > uLampPos[i].w) continue;
+    vec3 L = Lv / d;
+    float g = pow(max(dot(F, normalize(L + V)), 0.0), SHARP);
+    if (g < 1e-3) continue;
+    sum += uLampCol[i].rgb * g * max(dot(N, L), 0.0) * lampAtten(d, uLampPos[i].w) * spotFactor(L, uLampDir[i], uLampCol[i].w);
+  }
+  if (uFlashPos.w > 0.0) {
+    vec3 L;
+    float fl = flashIrradiance(P, N, L);
+    if (fl > 0.0) sum += uFlashCol * (uFlashPos.w * 120.0 * fl) * pow(max(dot(F, normalize(L + V)), 0.0), SHARP);
+  }
+  return sum * near * 14.0;
+}
+
+// Streets after the plough (surface ids 1.6..2.4 carry the position across the
+// road, world/regions/fruitport.js band()): packed, dirty snow, two dark wet
+// tyre tracks per lane where the asphalt shows through, and a ploughed berm of
+// clean snow along each edge. Driveways and lots (id exactly 2) are evenly packed.
+// Returns the snow cover; wet is how wet and bare the surface is.
+float roadSnow(float id, vec3 P, out float wet, out float berm) {
+  wet = 0.0; berm = 0.0;
+  float grain = fbm3(P.xz * 0.6);
+  float cover = (0.72 + 0.25 * grain) * uSnow;
+  if (abs(id - 2.0) > 0.002) {
+    float t = clamp((id - 1.6) / 0.8, 0.0, 1.0);
+    t += (vnoise(P.xz * 0.11) - 0.5) * 0.035;        // tracks wander a little
+    float tr = 0.0, tw = 0.026 + 0.016 * vnoise(P.xz * 0.27 + 9.0);
+    tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.14)));
+    tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.36)));
+    tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.64)));
+    tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.86)));
+    tr *= 0.6 + 0.4 * vnoise(P.xz * 1.7);
+    berm = smoothstep(0.07, 0.0, min(t, 1.0 - t)) * uSnow;
+    cover = mix(cover, 0.42 * uSnow, tr);
+    cover = max(cover, berm);
+    wet = tr * uSnow;
+  }
+  return cover;
+}
+
+// Wet asphalt: lamps and the moon smear into long reflections down the road,
+// stronger at a glancing angle (Fresnel). Water on a flat road, so N is up.
+vec3 wetSheen(vec3 P, vec3 V) {
+  const vec3 N = vec3(0.0, 1.0, 0.0);
+  float nv = max(dot(N, V), 0.0);
+  float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+  const float SHINE = 60.0, NORM = (SHINE + 8.0) / 25.13;
+  vec3 sum = uSkyAmb * 0.6 + uMoonCol * pow(max(dot(N, normalize(uMoonDir + V)), 0.0), SHINE) * NORM;
+  for (int i = 0; i < MAX_LAMPS; i++) {
+    if (i >= uLampCount) break;
+    vec3 Lv = uLampPos[i].xyz - P;
+    float d = length(Lv);
+    if (d > uLampPos[i].w) continue;
+    vec3 L = Lv / d;
+    float sp = pow(max(dot(N, normalize(L + V)), 0.0), SHINE) * NORM;
+    sum += uLampCol[i].rgb * sp * max(L.y, 0.0) * lampAtten(d, uLampPos[i].w) * spotFactor(L, uLampDir[i], uLampCol[i].w);
+  }
+  return sum * fres;
+}
+
 float blackout(vec3 P) {
   float b = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -143,9 +248,22 @@ void main() {
   if (!gl_FrontFacing) N = -N;
 #endif
   float dist = distance(cameraPosition, vWorldPos);
+  vec3 V = (cameraPosition - vWorldPos) / max(dist, 1e-3);
   vec3 albedo = vColor * uTint * surfaceDetail(vSurf.y, vWorldPos, N, dist);
   float snow = snowCover(vSurf.y, vWorldPos, N);
-  if (snow > 0.0) albedo = mix(albedo, vec3(0.6, 0.63, 0.68) * (0.9 + 0.12 * vnoise(vWorldPos.xz * 2.3)), snow);
+  float wet = 0.0, berm = 0.0;
+  bool road = vSurf.y > 1.55 && vSurf.y < 2.45 && N.y > 0.5 && uSnow > 0.0;
+  if (road) snow = roadSnow(vSurf.y, vWorldPos, wet, berm);
+#if SNOW_DETAIL >= 1
+  N = snowBump(vWorldPos, N, dist, road ? 0.25 + berm * 1.5 : snow);
+#endif
+  if (snow > 0.0) {
+    // packed road snow is greyer and dirtier than the snow on the yards
+    vec3 sa = snowAlbedo(vWorldPos);
+    if (road) sa = mix(sa * vec3(0.62, 0.6, 0.57), sa, berm);
+    albedo = mix(albedo, sa, snow);
+  }
+  if (wet > 0.0) albedo *= 1.0 - 0.45 * wet;   // wet things are darker
   if (uDebugView > 0.5) albedo = vec3(0.5);
 #ifdef TERRAIN
   // Terrain: surf.x is forest coverage. Past the instanced trees, the ground
@@ -164,6 +282,12 @@ void main() {
   vec3 col = albedo * directLight(vWorldPos, N);
   if (vSurf.x > 0.0) col += vColor * vSurf.x * uEmissiveBoost * (1.0 - blackout(vWorldPos));
 #endif
+#if SNOW_DETAIL >= 1
+  if (wet > 0.02) col += wetSheen(vWorldPos, V) * wet;
+#endif
+#if SNOW_DETAIL >= 2
+  if (snow > 0.5) col += snowGlints(vWorldPos, N, V, dist) * snow;
+#endif
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -171,7 +295,7 @@ void main() {
 // terrain: forest-canopy shading and a polygon offset so roads and curbs laid
 // a few centimeters above the ground win depth ties at long range.
 export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.FrontSide, wind = 0, emissiveBoost = 1, terrain = false, forestDist = null } = {}) {
-  const defines = { LAMP_SHADOWS: '', SHADOW_TAPS: lights.shadowTaps || 4 };
+  const defines = { LAMP_SHADOWS: '', SHADOW_TAPS: lights.shadowTaps || 4, SNOW_DETAIL: lights.snowDetail ?? 2 };
   if (terrain) defines.TERRAIN = '';
   const mat = new THREE.ShaderMaterial({
     name: terrain ? 'TerrainMaterial' : 'WorldMaterial',

@@ -1,12 +1,32 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06 night (real map in game, lidar ground). Update this file at the end
-of every session so the next one (on any device) picks up exactly here.*
+*Last updated 2026-12-06, late (lighting and snow, photoreal pass part 1).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
+
+## Latest (2026-12-06, late): lighting and snow, photoreal pass part 1
+The owner picked "Lighting and snow" (ENGINE.md §8). Done, and checked on Ultra and Chromebook
+with no console errors:
+- AgX tone curve and a neutral grade.
+- Real Lambert moonlight with a moon/sun direction per profile.
+- A second, 800 m moon shadow cascade (High and Ultra).
+- Neutral moonlit village profiles; the violet is gone.
+- Snow with drifts, ripples and glints.
+- Streets as packed snow with wet tyre tracks and plough berms.
+- Dev mode's dawn, day and dusk now have a real low sun.
+
+ENGINE.md §8.2 has the details and the rest of §8.1.
+
+**Not measured:** frame rate. The test window was hidden, so the page drew once a second.
+Check F3 on the home PC, and on a real Chromebook if one is around.
+
+**Next:**
+- Owner's verdict on the look.
+- Then either the rest of §8.1 (SSAO, drifts against houses, snowfall depth, snow on
+  branches), or the big building upgrade.
 
 ## Latest (2026-12-06, night): the real map is in the game, with 1 m lidar ground
 - **The game plays on Fruitport's real map** (commit 9007748): MapData, fruitport.js,

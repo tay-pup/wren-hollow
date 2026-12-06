@@ -26,7 +26,7 @@ float fbm3(vec2 p) {
 
 // Light uniforms shared (by reference) between every material that is lit.
 export const MAX_LAMPS = 24;
-export const MAX_SHADOWS = 10; // 8 lamp tiles + flashlight + moon (render/ShadowAtlas.js)
+export const MAX_SHADOWS = 11; // 8 lamp tiles + flashlight + moon near and far (render/ShadowAtlas.js)
 export const LIGHT_PARS = /* glsl */ `
 #define MAX_LAMPS ${MAX_LAMPS}
 uniform int uLampCount;
@@ -57,6 +57,7 @@ uniform vec4 uShadowBias[MAX_SHADOWS];   // x normal offset per meter of distanc
 uniform float uLampShadow[MAX_LAMPS];    // packed lamp -> tile (-1 = none)
 uniform float uFlashShadow;
 uniform float uMoonShadow;
+uniform float uMoonShadowFar;            // the wide moon cascade (-1 = none)
 uniform vec2 uShadowTexel;
 
 const vec2 SHADOW_DISK[16] = vec2[](
@@ -128,13 +129,48 @@ float flashIrradiance(vec3 P, vec3 N, out vec3 L) {
   return max(dot(N, L), 0.0) * flashCookie(cd) * fade / (d2 + 0.09);
 }
 
-vec3 directLight(vec3 P, vec3 N) {
-  vec3 sum = mix(uGroundAmb, uSkyAmb, N.y * 0.5 + 0.5);
-  float moon = max((dot(N, uMoonDir) + 0.25) / 1.25, 0.0);
+// Sky light from a hemisphere: the sky above, light bounced off the (snowy) ground below.
+vec3 skyLight(vec3 N) {
+  return mix(uGroundAmb, uSkyAmb, N.y * 0.5 + 0.5);
+}
+// The moon (or the sun, in dev mode's day): a real directional light, plain
+// Lambert, so slopes facing it are brighter than slopes facing away and the
+// relief of the land reads the way it does in a photo.
 #ifdef LAMP_SHADOWS
-  if (uMoonShadow >= 0.0 && moon > 0.0) moon *= mix(0.25, 1.0, shadowAt(int(uMoonShadow), P, N, 0.0));
+// How far toward the edge of a shadow tile P falls: 0 at the centre, 1 at the edge.
+float tileEdge(int s, vec3 P) {
+  vec4 c = uShadowMat[s] * vec4(P, 1.0);
+  vec2 q = c.xy / c.w;
+  return max(abs(q.x - 0.5), abs(q.y - 0.5)) * 2.0;
+}
+// Two moon cascades: a sharp one around the camera, a wide one past it. They
+// cross-fade, and the last one fades to unshadowed at its edge, so there's no line.
+float moonShadow(vec3 P, vec3 N) {
+  int s = int(uMoonShadow);
+  float e = tileEdge(s, P);
+  bool far = uMoonShadowFar >= 0.0;
+  float w = far ? smoothstep(0.72, 0.94, e) : 0.0;
+  float sh = 1.0;
+  if (w < 1.0) sh = mix(shadowAt(s, P, N, 0.0), 1.0, far ? 0.0 : smoothstep(0.8, 1.0, e));
+  if (w > 0.0) {
+    int f = int(uMoonShadowFar);
+    float sf = mix(shadowAt(f, P, N, 0.0), 1.0, smoothstep(0.8, 1.0, tileEdge(f, P)));
+    sh = mix(sh, sf, w);
+  }
+  return sh;
+}
 #endif
-  sum += uMoonCol * moon;
+float moonLight(vec3 P, vec3 N) {
+  float moon = max(dot(N, uMoonDir), 0.0);
+#ifdef LAMP_SHADOWS
+  if (uMoonShadow >= 0.0 && moon > 0.0) moon *= moonShadow(P, N);
+#endif
+  return moon;
+}
+
+vec3 directLight(vec3 P, vec3 N) {
+  vec3 sum = skyLight(N);
+  sum += uMoonCol * moonLight(P, N);
   for (int i = 0; i < MAX_LAMPS; i++) {
     if (i >= uLampCount) break;
     vec3 Lv = uLampPos[i].xyz - P;

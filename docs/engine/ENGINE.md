@@ -512,3 +512,37 @@ Every step keeps the Chromebook tier working (cheaper paths, not removals).
   and every instanced prop dissolves out over the last 18% of its range instead of
   vanishing. Stipple stays visible mid-band until the models match (8.1 step 5) and
   TAA exists (step 6).
+- **Lighting and snow, first pass** (2026-12-06; steps 1–4 in part):
+  - *Tone and grade:* AgX replaces the ACES fit (`render/shaders/post.js`). Bright
+    lamps roll toward white the way a sensor does. The default grade is neutral:
+    saturation 1, contrast 1, no shadow or highlight tint, vignette 0.22 applied
+    before the curve, chromatic aberration 0.003.
+  - *Light:* the moon is plain Lambert now (`moonLight()` in `shaders/common.js`);
+    it used to be wrapped by +0.25, which flattened the relief. Each profile has
+    a `moonDir`, so dev mode's dawn, day and dusk get a real low winter sun. The
+    village profiles are neutral moonlight (moon about 5× the sky light) instead
+    of violet fog, with a dull amber town glow on the cloud base.
+  - *Shadows:* a second, wide moon cascade covers 800 m at about 0.8 m per texel
+    (`ShadowAtlas.js`, `shadowMoonFar`, High and Ultra). It includes the far tree
+    LODs, is redrawn when the camera has moved 25 m or every 3 s, and cross-fades
+    from the near 140 m tile. The far edge fades to unshadowed, so no line shows.
+  - *Snow:* fresh-snow albedo is 0.80–0.90; it was 0.6.
+    - A height field (drifts, wind ripples, grain) is shaded as bump without
+      tangents (Mikkelsen 2010).
+    - Crystal glints flash for the moon, the lamps and the flashlight.
+    - Streets have packed, dirty snow, two wet tyre tracks per lane with lamp
+      reflections in them, and ploughed berms at the edges. The position across
+      the road rides in the surface id, 1.6..2.4 (`band(..., lanes)` in
+      `regions/fruitport.js`).
+    - Tiered by `snowDetail`: Chromebook 0 (flat), Low and Medium 1 (bump and wet
+      road), High and Ultra 2 (plus glints). All procedural so far: no texture
+      files, so nothing to add to the ledger.
+  - *Still to do in §8.1:*
+    - SSAO and contact shadows.
+    - A CC0 snow texture set, if the procedural version isn't enough up close.
+    - Drift depth on the lee side of houses and fences, and earth showing in
+      ravines.
+    - Snow on branches.
+    - Snowfall with depth.
+    - Aerial perspective coloured by the light.
+    - Steps 5 and 6.

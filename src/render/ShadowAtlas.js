@@ -54,6 +54,7 @@ export class ShadowAtlas {
       uLampShadow: { value: new Float32Array(MAX_LAMPS).fill(-1) },
       uFlashShadow: { value: -1 },
       uMoonShadow: { value: -1 },
+      uMoonShadowFar: { value: -1 },
       uShadowTexel: { value: new THREE.Vector2(1, 1) },
     });
     this.u = u;
@@ -68,6 +69,10 @@ export class ShadowAtlas {
     this.moonCam = new THREE.OrthographicCamera(-60, 60, 60, -60, 1, 900);
     this.moonCenter = new THREE.Vector3(Infinity, 0, 0);
     this.moonAge = 0;
+    this.farCam = new THREE.OrthographicCamera(-400, 400, 400, -400, 1, 1800);
+    this.farCenter = new THREE.Vector3(Infinity, 0, 0);
+    this.farAge = 0;
+    this.lodObjs = [];      // far vegetation LODs: hidden for every pass but the wide moon one
     this.swapObjs = [];
     this.swapMats = [];
     this.hidden = [];
@@ -79,17 +84,24 @@ export class ShadowAtlas {
     this.instCounts = [];
     this.trickle = 0;
     this.configure();
-    renderer.game.settings.onChange((key) => { if (key.startsWith('shadow')) this.configure(); });
+    renderer.game.settings.onChange((key) => { if (key.startsWith('shadow') || key === 'snowDetail') this.configure(); });
   }
 
   configure() {
     const s = this.r.game.settings;
+    // The snow surface's detail level is a material define too (WorldMaterial.js).
+    const snow = Math.max(0, Math.min(2, s.get('snowDetail') ?? 2)) | 0;
+    this.lights.snowDetail = snow;
+    for (const m of this.lights.litMaterials || []) {
+      if (m.defines.SNOW_DETAIL !== undefined && m.defines.SNOW_DETAIL !== snow) { m.defines.SNOW_DETAIL = snow; m.needsUpdate = true; }
+    }
     this.lampSlots = Math.max(0, Math.min(8, s.get('shadowLamps') | 0));
     this.flashOn = !!s.get('shadowFlash');
     this.moonOn = !!s.get('shadowMoon');
+    this.moonFarOn = this.moonOn && !!s.get('shadowMoonFar');
     this.updates = Math.max(1, s.get('shadowUpdates') | 0);
     this.tile = s.get('shadowRes') | 0 || 512;
-    const slots = this.lampSlots + (this.flashOn ? 1 : 0) + (this.moonOn ? 1 : 0);
+    const slots = this.lampSlots + (this.flashOn ? 1 : 0) + (this.moonOn ? 1 : 0) + (this.moonFarOn ? 1 : 0);
     this.enabled = slots > 0;
     this.rt?.dispose();
     this.rt?.depthTexture?.dispose();
@@ -97,6 +109,7 @@ export class ShadowAtlas {
     this.u.uLampShadow.value.fill(-1);
     this.u.uFlashShadow.value = -1;
     this.u.uMoonShadow.value = -1;
+    this.u.uMoonShadowFar.value = -1;
     // A sampler2DShadow must always see a depth texture with compare mode set.
     this.u.uShadowMap.value = this.dummyDepth();
     if (!this.enabled) return;
@@ -124,7 +137,9 @@ export class ShadowAtlas {
     while (this.lampCams.length < this.lampSlots) this.lampCams.push(new THREE.PerspectiveCamera(120, 1, 0.3, 17));
     this.flashSlot = this.flashOn ? this.lampSlots : -1;
     this.moonSlot = this.moonOn ? this.lampSlots + (this.flashOn ? 1 : 0) : -1;
+    this.moonFarSlot = this.moonFarOn ? this.moonSlot + 1 : -1;
     this.moonCenter.set(Infinity, 0, 0);
+    this.farCenter.set(Infinity, 0, 0);
     // Material defines (tap count) change with the tier.
     const taps = Math.max(1, s.get('shadowSoft') | 0);
     this.lights.shadowTaps = taps;
@@ -210,7 +225,7 @@ export class ShadowAtlas {
       this.swapMats.push(m);
       if (m.name === 'TerrainMaterial') this.terrainObjs.push(o);
       if (o.isInstancedMesh) {
-        if (o.userData.lod) { o.visible = false; this.hidden.push(o); }
+        if (o.userData.lod) { o.visible = false; this.lodObjs.push(o); }
         else if (o.userData.shadowCount !== undefined) { this.instObjs.push(o); this.instCounts.push(o.count); }
       }
       o.material = m.uniforms.uWind?.value > 0 ? this.depthWind : this.depthStill;
@@ -227,6 +242,7 @@ export class ShadowAtlas {
     this.terrainObjs.length = 0;
     this.instObjs.length = 0;
     this.instCounts.length = 0;
+    this.lodObjs.length = 0;
     this.camWasVisible = camera.visible;
     camera.visible = false; // viewmodels (flashlight, carried items) cast nothing
     scene.traverseVisible(this.collect);
@@ -237,6 +253,7 @@ export class ShadowAtlas {
     for (const o of this.instObjs) o.visible = o.count > 0;
     for (let i = 0; i < this.swapObjs.length; i++) this.swapObjs[i].material = this.swapMats[i];
     for (const o of this.hidden) o.visible = true;
+    for (const o of this.lodObjs) o.visible = true;
     camera.visible = this.camWasVisible;
   }
 
@@ -262,6 +279,29 @@ export class ShadowAtlas {
       if (e.position.distanceToSquared(l.position) < rr) return true;
     }
     return false;
+  }
+
+  // Point an orthographic moon camera at the box of half-size ext around the
+  // camera, 'back' metres up the moonbeam. The centre snaps to whole texels in
+  // light space so shadow edges don't crawl as the player walks.
+  aimMoon(mc, ext, back, camPos) {
+    const dir = this.u.uMoonDir.value, texel = (ext * 2) / this.tile;
+    mc.left = mc.bottom = -ext;
+    mc.right = mc.top = ext;
+    mc.far = back * 2;
+    mc.updateProjectionMatrix();
+    _up.set(0, 1, 0);
+    mc.up.copy(Math.abs(dir.y) > 0.95 ? _up.set(0, 0, 1) : _up);
+    mc.position.set(0, 0, 0);
+    mc.lookAt(-dir.x, -dir.y, -dir.z);
+    mc.updateMatrixWorld();
+    _v.copy(camPos).applyMatrix4(_m.copy(mc.matrixWorld).invert());
+    _v.x = Math.round(_v.x / texel) * texel;
+    _v.y = Math.round(_v.y / texel) * texel;
+    _v.z += back;
+    _v.applyMatrix4(mc.matrixWorld);
+    mc.position.copy(_v);
+    mc.updateMatrixWorld();
   }
 
   renderSlot(slot, cam) {
@@ -309,34 +349,31 @@ export class ShadowAtlas {
     if (this.moonOn) {
       this.moonAge += dt;
       const ext = 70;
-      const texel = (ext * 2) / this.tile;
       // Re-center when the camera has moved a few texels' worth, or every 0.5 s (wind).
       if (camPos.distanceToSquared(this.moonCenter) > 16 || this.moonAge > 0.5) {
         this.moonAge = 0;
-        const mc = this.moonCam, dir = u.uMoonDir.value;
-        mc.left = mc.bottom = -ext;
-        mc.right = mc.top = ext;
-        mc.updateProjectionMatrix();
-        _up.set(0, 1, 0);
-        mc.up.copy(Math.abs(dir.y) > 0.95 ? _up.set(0, 0, 1) : _up);
-        mc.position.set(0, 0, 0);
-        mc.lookAt(-dir.x, -dir.y, -dir.z);
-        mc.updateMatrixWorld();
-        // Snap the center to whole texels in light space so edges don't crawl.
-        _v.copy(camPos).applyMatrix4(_m.copy(mc.matrixWorld).invert());
-        _v.x = Math.round(_v.x / texel) * texel;
-        _v.y = Math.round(_v.y / texel) * texel;
-        _v.z += 400;
-        _v.applyMatrix4(mc.matrixWorld);
-        mc.position.copy(_v);
-        mc.updateMatrixWorld();
+        this.aimMoon(this.moonCam, ext, 400, camPos);
         this.moonCenter.copy(camPos);
         moon = true;
       }
       u.uMoonShadow.value = this.moonSlot;
     }
+    // The wide cascade: 800 m around the camera at ~0.8 m a texel. It changes
+    // slowly (distant wind sway doesn't show), so it's redrawn only when the
+    // camera has moved 25 m, or every 3 s.
+    let far = false;
+    if (this.moonFarOn) {
+      this.farAge += dt;
+      if (camPos.distanceToSquared(this.farCenter) > 625 || this.farAge > 3) {
+        this.farAge = 0;
+        this.aimMoon(this.farCam, 400, 900, camPos);
+        this.farCenter.copy(camPos);
+        far = true;
+      }
+      u.uMoonShadowFar.value = this.moonFarSlot;
+    }
 
-    if (!jobs.length && !flash && !moon) return;
+    if (!jobs.length && !flash && !moon && !far) return;
     const gl = r.gl;
     const prevTarget = gl.getRenderTarget();
     this.begin(r.scene, camera);
@@ -362,12 +399,20 @@ export class ShadowAtlas {
       this.setMatrix(this.flashSlot, fc, texAng * 1.5, 0.0003);
       this.renderSlot(this.flashSlot, fc);
     }
+    if (moon || far) this.setTerrain(true);
     if (moon) {
-      this.setTerrain(true);
       const texel = 140 / this.tile;
       this.setMatrix(this.moonSlot, this.moonCam, 0, 0);
       u.uShadowBias.value[this.moonSlot].set(0, 0.0015, texel * 1.5, 0);
       this.renderSlot(this.moonSlot, this.moonCam);
+    }
+    if (far) {
+      for (const o of this.lodObjs) o.visible = true;
+      const texel = 800 / this.tile;
+      this.setMatrix(this.moonFarSlot, this.farCam, 0, 0);
+      u.uShadowBias.value[this.moonFarSlot].set(0, 0.0008, texel * 1.5, 0);
+      this.renderSlot(this.moonFarSlot, this.farCam);
+      for (const o of this.lodObjs) o.visible = false;
     }
     this.end(camera);
     gl.setRenderTarget(prevTarget);
