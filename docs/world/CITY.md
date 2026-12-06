@@ -55,7 +55,7 @@ south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude
 |---|---|---|---|---|
 | **Start: 211 5th Ave** | 43.12875, −86.15942 | 0, 0 | the player's house | a house on a village street, one block from the high school |
 | **Fruitport High School** | 357 N 6th Ave; campus 43.12996, −86.16387 | −362, −134 | Wren Hollow High, enterable | OSM way 31006585 (unnamed in OSM). Fruitport Community Schools' directory gives 357 N. Sixth Ave |
-| **Calvary Church** | candidate 43.13262, −86.16570 | −510, −430 | the town church | the church says it meets "across the street from Fruitport High School" (since 2019). OSM way 1011031652 is an unnamed place of worship on Pontaluna, across from the campus. **Owner to confirm.** |
+| **Calvary Church** | 43.13262, −86.16570 | −510, −430 | the town church | across Pontaluna from Fruitport High (owner confirmed 2026-12-06). OSM way 1011031652, unnamed in OSM |
 | Fruitport Middle School | 43.13118, −86.16984 | −847, −270 | middle school | same campus row along Pontaluna |
 | Edgewood Elementary | 43.13161, −86.16289 | −282, −318 | elementary | |
 | **Pomona Park** | 43.12231, −86.15624 | 258, 715 | the lakeside park | on Spring Lake's east end; boat launch beside it |

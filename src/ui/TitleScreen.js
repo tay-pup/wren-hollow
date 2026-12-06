@@ -193,6 +193,7 @@ export class TitleScreen {
     if (page === this.page) return;
     this.page = page;
     this.goTo(page);
+    this.game.audio.play('ui.page');      // the air moving with the camera glide
     clearTimeout(this.swapTimer);
     this.root.classList.add('leaving');
     this.swapTimer = setTimeout(() => {
@@ -208,7 +209,7 @@ export class TitleScreen {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
     if (this.page === 'settings' || this.page === 'achievements') {
-      const panel = this.page === 'settings' ? settingsPanel(g, () => this.setPage('main')) : achievementsPanel(g, () => this.setPage('main'));
+      const panel = this.page === 'settings' ? settingsPanel(g, () => { g.audio.play('ui.back'); this.setPage('main'); }) : achievementsPanel(g, () => { g.audio.play('ui.back'); this.setPage('main'); });
       const wrap = el('div', 'ts-panel interactive');
       wrap.append(panel);
       this.root.append(wrap);
@@ -291,7 +292,7 @@ export class TitleScreen {
     this.t += dt;
     if (!this.shots) return;
     if (this.page === 'press' && g.input.anyPressed && !this.busy) this.setPage('main');
-    if (g.input.pressed('pause') && (this.page === 'episodes' || this.page === 'settings' || this.page === 'achievements')) this.setPage('main');
+    if (g.input.pressed('pause') && (this.page === 'episodes' || this.page === 'settings' || this.page === 'achievements')) { g.audio.play('ui.back'); this.setPage('main'); }
 
     // Glide between shots (smootherstep), then breathe: a slow handheld drift.
     this.glide = Math.min(1, this.glide + dt / GLIDE);

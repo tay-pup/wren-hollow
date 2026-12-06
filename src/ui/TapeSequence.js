@@ -49,6 +49,7 @@ export class TapeSequence {
     this.drawn = null;
     this.active = true;
     this.game.tapeBusy = true;
+    this.game.audio.play('ui.tape_insert');   // the tape going into the deck, under the insert tracking
     const post = this.game.renderer.post;
     post.tCard.value = this.tex;
     this.skipArm = 0.6;
