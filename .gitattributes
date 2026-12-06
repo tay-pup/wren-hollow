@@ -6,4 +6,5 @@
 *.wav binary
 *.m4a binary
 *.glb binary
+*.bin binary
 assets/models/**/*.glb filter=lfs diff=lfs merge=lfs -text

@@ -45,6 +45,33 @@ and filled in procedurally where there's no outline, sized and styled from
 Street View reference. The box's south edge (43.112 N) cuts off the bottom of
 the township; a second extract is needed for it and for the outer ring.
 
+## The importer (done 2026-12-06)
+`node tools/map/import.mjs` (0.7 s, no packages) turns the raw data into
+`assets/map/fruitport/`:
+- `height.bin`: Int16 decimetres above the start point's ground (187.0 m), 10 m
+  grid, 1234 × 1483 cells (x −4270..8070, z −11000..3830). Relief is gentle: the
+  lake sits 10.5 m below the start, the highest ground 26 m above.
+- `cover.bin`: one NLCD 2021 land-cover class per cell, OSM water burned in.
+  Mix: 29% deciduous forest, 14% woody wetland, 7% mixed, 4.5% evergreen, 31%
+  developed, 7% farm fields, 1.6% water.
+- `map.json`: 9,352 roads (kind, width, lanes, street names), 1,569 building
+  outlines, water, forest and land-use outlines, 182 places (kind only, no brands),
+  and the named places above in game metres.
+
+Sources added: **USGS NLCD 2021 land cover** (public domain, 30 m, from MRLC's WCS,
+`tools/map/source/nlcd.tif`) and a second OSM extract for the south strip
+(43.090–43.1125 N, `fruitport_osm_south.json`). Previews:
+[whole map](fruitport_map_preview.jpg), [the village](fruitport_village_preview.png)
+(map data © OpenStreetMap contributors, USGS).
+
+**Still missing:** the area west of 86.212 W (the rest of Spring Lake toward
+Grand Haven) and the outer ring of townships; one more extract each.
+
+**Next:** load it in the game. `Terrain.heightAt` reads height.bin, `forestAt`
+and the vegetation scatter read cover.bin (deciduous, evergreen, mixed and wetland
+woods each get their own tree mix), roads become ribbons with curbs and
+sidewalks, buildings are extruded from their outlines, and the old valley is retired.
+
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
 south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude

@@ -16,8 +16,13 @@ updating it and pushing.** Local sessions: `git pull` first.
 - **Snow and rain never rendered before this fix:** the weather billboards faced away from the
   camera and were backface-culled. `world/Weather.js` is now DoubleSide; snow flakes are small,
   varied and slightly stretched (owner: "real snow, thin particles").
-- **Owner wants a much better menu click and page-change sound.** Pixabay candidates found
-  (tape-deck buttons, VCR insert, soft/low whooshes); waiting on download approval.
+- **Menu sounds done:** real tape-deck clicks (ui.select), ui.back, ui.page (whoosh with the
+  camera glide), ui.tape_insert at the start of the opening. Owner gave blanket OK for downloads.
+- **Engine decision (owner, 2026-12-06): stay on three.js.** Unreal can't run in a browser;
+  Unity's web build is weaker than its desktop one. Don't relitigate.
+- **Map importer done:** `node tools/map/import.mjs` → `assets/map/fruitport/` (height, NLCD land
+  cover, roads, buildings, places). See CITY.md "The importer". **Next: load it in the game**
+  (Terrain.heightAt / forestAt / vegetation from the rasters, road ribbons, building extrusion).
 - **City scope:** `docs/world/CITY.md`: origin (0,0) = 211 5th Ave (43.12875, −86.15942);
   Fruitport High = 357 N 6th Ave, one block west; Calvary (owner to confirm) across Pontaluna;
   Wescos, Speedway, Pomona Park, police (5825 Airline Hwy) placed. The OSM box misses the
