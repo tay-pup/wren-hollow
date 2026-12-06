@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createLodMaterial } from '../render/WorldMaterial.js';
 
 // Distance-sorted instancing for trees and other repeated props.
 // Every variant owns two InstancedMeshes for the whole map: `near` (full
@@ -7,13 +8,20 @@ import * as THREE from 'three';
 // the instance buffers is uploaded. Result: 2 draw calls per variant no matter
 // how big the forest is, and full detail only where you can see it.
 const REFRESH_MOVE = 4;   // meters of camera travel before re-bucketing
+// Nothing pops (owner's rule): near and far models dissolve into each other over
+// BAND metres around nearDist, and everything dissolves out over the last part of
+// its range. Bucketing keeps REFRESH_MOVE of slack so no fading tree is missing.
+const BAND = 14;
+const OUT = 0.82;         // fade-out starts at this fraction of maxDist
 // Near instances within this distance are written first, so shadow passes can
 // draw just them (mesh.userData.shadowCount; render/ShadowAtlas.js).
 export const SHADOW_DIST = 35;
 
 export class Vegetation {
-  constructor(scene, { nearDist = 65, farDist = 420 } = {}) {
+  constructor(scene, { nearDist = 65, farDist = 420, lights = null } = {}) {
     this.scene = scene;
+    this.lights = lights;
+    this.lodMats = new Map();
     this.nearDist = nearDist;
     this.farDist = farDist;
     this.sets = [];
@@ -39,8 +47,9 @@ export class Vegetation {
       xz[i * 2] = it.x;
       xz[i * 2 + 1] = it.z;
     });
-    const make = (geometry) => {
-      const mesh = new THREE.InstancedMesh(geometry, variant.material, n);
+    const maxDist = variant.maxDist ?? this.farDist;
+    const make = (geometry, role) => {
+      const mesh = new THREE.InstancedMesh(geometry, this.lodMaterial(variant.material, role, !!variant.lod, maxDist), n);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -51,24 +60,46 @@ export class Vegetation {
       this.scene.add(mesh);
       return mesh;
     };
-    const far = variant.lod ? make(variant.lod) : null;
+    const far = variant.lod ? make(variant.lod, 'far') : null;
     if (far) far.userData.lod = true;
     this.sets.push({
-      id, n, mats, cols, xz,
-      maxDist: variant.maxDist ?? this.farDist,
-      near: make(variant.geometry),
+      id, n, mats, cols, xz, maxDist, hasFar: !!far,
+      near: make(variant.geometry, 'near'),
       far,
     });
   }
 
+  // One dissolving material per (base, role, range), sharing the base's uniforms.
+  lodMaterial(base, role, hasFar, maxDist) {
+    if (!this.lights || !base.isShaderMaterial) return base;
+    const key = `${base.uuid}:${role}:${hasFar}:${maxDist}`;
+    let m = this.lodMats.get(key);
+    if (m) return m;
+    const a = this.nearDist - BAND / 2, b = this.nearDist + BAND / 2;
+    const lod = role === 'far' ? [a, b, maxDist * OUT, maxDist]
+      : hasFar ? [-1, 0, a, b] : [-1, 0, maxDist * OUT, maxDist];
+    m = createLodMaterial(base, this.lights, lod);
+    m.userData.lodRole = role; m.userData.maxDist = maxDist; m.userData.hasFar = hasFar;
+    this.lodMats.set(key, m);
+    return m;
+  }
+
   setFarDist(d) {
-    for (const s of this.sets) if (s.maxDist === this.farDist) s.maxDist = d;
+    for (const s of this.sets) {
+      if (s.maxDist !== this.farDist) continue;
+      s.maxDist = d;
+      for (const mesh of [s.near, s.far]) {
+        const u = mesh?.material.uniforms?.uLod;
+        if (u && !(mesh === s.near && s.hasFar)) { u.value.z = d * OUT; u.value.w = d; }
+      }
+    }
     this.farDist = d;
     this.last.set(Infinity, 0, 0);
   }
 
   refresh(cam) {
-    const near2 = this.nearDist * this.nearDist;
+    const nearIn = this.nearDist + BAND / 2 + REFRESH_MOVE, farIn = Math.max(0, this.nearDist - BAND / 2 - REFRESH_MOVE);
+    const nearIn2 = nearIn * nearIn, farIn2 = farIn * farIn;
     let nn = 0, nf = 0;
     const fogTest = this.visibleAt, cells = this.fogCells;
     cells.clear();
@@ -79,7 +110,7 @@ export class Vegetation {
       return v;
     };
     for (const s of this.sets) {
-      const max2 = s.maxDist * s.maxDist;
+      const maxR = s.maxDist + REFRESH_MOVE, max2 = maxR * maxR;
       const nearM = s.near.instanceMatrix.array, nearC = s.near.instanceColor.array;
       const farM = s.far?.instanceMatrix.array, farC = s.far?.instanceColor.array;
       let a = 0, b = 0;
@@ -99,11 +130,13 @@ export class Vegetation {
         const d2 = dx * dx + dz * dz;
         if (d2 > max2 || (d2 < sh2 && d2 <= max2)) continue;
         if (fogTest && d2 > 14400 && !fogOK(s.xz[i * 2], s.mats[i * 16 + 13], s.xz[i * 2 + 1])) continue;
-        if (d2 < near2 || !s.far) {
+        // inside the band an instance goes in both lists; the shader dissolves between them
+        if (d2 < nearIn2 || !s.far) {
           nearM.set(s.mats.subarray(i * 16, i * 16 + 16), a * 16);
           nearC.set(s.cols.subarray(i * 3, i * 3 + 3), a * 3);
           a++;
-        } else {
+        }
+        if (s.far && d2 > farIn2) {
           farM.set(s.mats.subarray(i * 16, i * 16 + 16), b * 16);
           farC.set(s.cols.subarray(i * 3, i * 3 + 3), b * 3);
           b++;

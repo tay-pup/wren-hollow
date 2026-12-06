@@ -461,3 +461,54 @@ the ridge). The far town lights take their color from the lamps.
 emissive lens, porch globes, bare bulbs), light profiles (IES-style falloff per
 fixture), more lamps through clustered lighting, AO, district probes, AgX
 tonemap and auto-exposure. AgX also fixes the orange→yellow hue shift for good.
+
+## 8. Photoreal pass (owner, 2026-12-06): "a photo would never look like this"
+
+The owner's dawn screenshot over West Oak Street, and what makes it read as a game
+rather than a photo:
+- **Light has no direction.** Only ambient sky/ground light: no sun or moon casting
+  shadows across the snow, nothing dark under trees, eaves or cars, so the ground
+  shape (the lidar ravines) can't be seen (HANDOFF: the heights are right).
+- **The air is one colour.** The fog is the same lilac at 20 m and 2 km, and the
+  grade tints everything purple. Real winter air: blue-grey in shade, warm where
+  lit, and at night over a lit town, low cloud glows orange from the sodium lights.
+- **The snow is paint.** Flat white albedo: no grain, sparkle, drifts, wind-scoured
+  banks, footprints or tire tracks; grass and weeds don't poke through; branches,
+  pine boughs and roofs carry no snow; the roads stay clean black asphalt in a storm
+  (real: packed snow and slush, two dark tire ruts, plowed berms along the edges).
+- **The trees are stylized** cones and sticks, and their near/far models don't
+  match, so swaps show (now dissolved, §8.2, but still visible as stipple).
+- **Textures:** none of the surfaces have real material maps.
+
+### 8.1 What to build, in order
+1. **Tone and grade:** a filmic tone curve (AgX or ACES) with physical exposure
+   per time of day; neutral grade; chromatic aberration and vignette way down.
+2. **A directional light with shadows:** the moon (night) or the low winter sun
+   behind overcast (day), cascaded shadow maps over terrain, trees, houses
+   (tiered: Chromebook 1 cascade at 512, Ultra 3 at 2048), plus SSAO for contact
+   shadows where houses, trees and fences meet the snow.
+3. **Snow as a material:** CC0 PBR snow (ambientCG / Poly Haven: albedo, normal,
+   roughness) tri-planar on the terrain, glints in the specular, slope- and
+   wind-driven depth (thin on steep banks, drifts on the lee side of houses and
+   fences, earth and leaf litter showing in ravines), snow on top faces of every
+   model (already a `snowCover` term: give it texture and thickness), roads as
+   packed snow with ruts, plow berms along every street.
+4. **Air:** height fog plus aerial perspective whose colour comes from the light
+   (sky colour in shade, sun/moon colour in scatter), sky glow over the town at
+   night, snowfall with depth (near flakes big and blurred, far ones a soft veil).
+5. **Real models with real LODs:** trees, houses, props from CC0/CC-BY libraries
+   (licence ledger), each with matching LODs and an octahedral impostor for the far
+   field, so swaps are invisible; textures with mipmaps loaded before anything is
+   in view (no texture pop).
+6. **TAA** (temporal anti-aliasing): smooths the LOD dither into a true fade and the
+   thin branches and wires; window **reflections** (screen-space plus a cube map of
+   the street) for the owner's "windows, reflections".
+Every step keeps the Chromebook tier working (cheaper paths, not removals).
+
+### 8.2 Done so far
+- **Vegetation LOD crossfade** (2026-12-06): near and far tree models dissolve into
+  each other over 14 m around 65 m with complementary screen-space dither
+  (`LOD_FADE` in render/WorldMaterial.js, `createLodMaterial`, world/Vegetation.js),
+  and every instanced prop dissolves out over the last 18% of its range instead of
+  vanishing. Stipple stays visible mid-band until the models match (8.1 step 5) and
+  TAA exists (step 6).

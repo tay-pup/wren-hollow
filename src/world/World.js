@@ -164,7 +164,7 @@ export class World {
     this.cells.clear();
 
     // Instanced variants -> distance-bucketed near/far meshes (see Vegetation.js).
-    this.vegetation = new Vegetation(this.scene, { farDist: s.get('forestDistance') });
+    this.vegetation = new Vegetation(this.scene, { farDist: s.get('forestDistance'), lights: this.lights });
     // Don't draw what the fog hides completely (trees and terrain tiles).
     const cam = this.game.camera.position, atm = this.game.renderer.atmosphere;
     const fogVisible = (x, y, z) => atm.transmittance(cam, _near.set(x, y, z)) > this.fogCull;

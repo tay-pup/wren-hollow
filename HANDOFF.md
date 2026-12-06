@@ -43,6 +43,12 @@ updating it and pushing.** Local sessions: `git pull` first.
   texture), houses and buildings set on the real ground instead of levelled pads,
   real building heights (OSM tags, the lidar roof heights: first returns over each
   footprint), and the 1 m lidar beyond the 4 km core (streamed) for the play area's edges.
+- **Owner: trees visibly pop between models; the snow is atrocious ("can barely tell
+  it's not just white grass"); the lighting and atmosphere are unrealistic ("a photo
+  would never look like this").** Tree pop fixed with a dissolve (ENGINE.md §8.2).
+  The photoreal plan is ENGINE.md §8: tone curve, a shadowing sun/moon + SSAO, PBR
+  snow with drifts/ruts/berms, light-coloured air and town sky glow, real models with
+  matching LODs and impostors, TAA, window reflections.
 - **Fix queue (owner):** the dev map's tiles load oddly and zooming out looks wrong
   (partly fixed: coarse tiles stand in while fine ones load, faster loading with the
   map open; still to do:

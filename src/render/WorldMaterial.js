@@ -17,6 +17,12 @@ varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vSurf;
+#ifdef LOD_FADE
+// Vegetation LOD crossfade (world/Vegetation.js): x..y fades in, z..w fades out,
+// by the instance's ground distance from the camera; x < 0 means no fade in.
+uniform vec4 uLod;
+varying float vFade;
+#endif
 
 void main() {
   #include <skinbase_vertex>
@@ -56,6 +62,15 @@ void main() {
     vColor *= instanceColor;
   #endif
   vSurf = surf;
+  #ifdef LOD_FADE
+    #ifdef USE_INSTANCING
+      vec3 ic = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    #else
+      vec3 ic = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    #endif
+    float ld = distance(ic.xz, cameraPosition.xz);
+    vFade = (uLod.x < 0.0 ? 1.0 : smoothstep(uLod.x, uLod.y, ld)) * (1.0 - smoothstep(uLod.z, uLod.w, ld));
+  #endif
 
   vec4 clip = projectionMatrix * viewMatrix * wp;
   if (uSnap > 0.0) {
@@ -105,7 +120,20 @@ float blackout(vec3 P) {
   return b;
 }
 
+#ifdef LOD_FADE
+uniform vec4 uLod;
+varying float vFade;
+#endif
+
 void main() {
+#ifdef LOD_FADE
+  // dissolve, not pop: a fixed screen-space dither (interleaved gradient noise). The
+  // model fading in uses the inverse pattern of the one fading out, so across the
+  // band every pixel is drawn by exactly one of them: no holes, no doubling.
+  float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (uLod.x >= 0.0) dith = 1.0 - dith;
+  if (vFade < 0.999 && vFade <= dith) discard;
+#endif
 #ifdef TERRAIN
   // Flat face normal from derivatives (terrain tiles carry no normal attribute).
   vec3 N = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
@@ -189,4 +217,14 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }`,
   });
+}
+
+// A copy of a world material that shares all its uniforms (lights, wind, time) but
+// dissolves by distance: uLod = (fade-in start, end, fade-out start, end) in metres.
+export function createLodMaterial(base, lights, lod) {
+  const mat = base.clone();
+  mat.uniforms = { ...base.uniforms, uLod: { value: new THREE.Vector4(...lod) } };
+  mat.defines = { ...base.defines, LOD_FADE: '' };
+  (lights.litMaterials || (lights.litMaterials = [])).push(mat);
+  return mat;
 }
