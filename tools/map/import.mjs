@@ -21,6 +21,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -201,6 +202,34 @@ const NAMED = [
   { id: 'farr_park', lat: 43.13768, lon: -86.14224, kind: 'park' },
 ];
 
+// ---- buildings as rectangles ---------------------------------------------------------
+// Minimum-area bounding rectangle of a footprint (rotating calipers over the hull edges).
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function rect(pts) {
+  const h = hull(pts);
+  let best = null;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length];
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(ang), sn = Math.sin(ang);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, z] of h) { const u = x * c + z * sn, v = -x * sn + z * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    const area = (x1 - x0) * (y1 - y0);
+    if (!best || area < best.area) {
+      const u = (x0 + x1) / 2, v = (y0 + y1) / 2;
+      best = { area, cx: u * c - v * sn, cz: u * sn + v * c, w: x1 - x0, d: y1 - y0, ang };
+    }
+  }
+  return best;
+}
+function polyArea(pts) { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]); return Math.abs(a / 2); }
+
 // ---- polygon fill on the grid ------------------------------------------------
 function fillPoly(mask, grid, ring, value) {
   // scanline fill on cell centres
@@ -262,7 +291,13 @@ for (const w of osm.ways.values()) {
   if (t.highway && ROAD[t.highway] && t.area !== 'yes') {
     const r = ROAD[t.highway];
     const lanes = +t.lanes || 0;
-    roads.push({
+    // Long ways run far outside the box: keep only the runs inside it.
+    const all = wayPts(osm, w), runs = [[]];
+    for (const p of all) {
+      if (p[0] > gx0 && p[0] < gx1 && p[1] > gz0 && p[1] < gz1) runs[runs.length - 1].push(p);
+      else if (runs[runs.length - 1].length) runs.push([]);
+    }
+    for (const run of runs) if (run.length > 1) roads.push({
       kind: r.kind, cls: t.highway,
       w: lanes ? Math.max(r.w, lanes * 3.4) : r.w,
       oneway: t.oneway === 'yes' || undefined,
@@ -270,7 +305,7 @@ for (const w of osm.ways.values()) {
       sidewalk: t.sidewalk && t.sidewalk !== 'no' ? t.sidewalk : undefined,
       street: t.name || undefined,          // street names are kept (they're not businesses)
       ref: t.ref || undefined,
-      pts: wayPts(osm, w),
+      pts: run,
     });
     continue;
   }
@@ -304,6 +339,92 @@ for (const rel of osm.rels) {
   // islands in the lake get their land cover back
   if (isW) for (const pts of inner) fillPoly(cover, grid, pts, (i, j) => coverAt(nlcd, LON0 + (gx0 + (i + 0.5) * CELL) / M_LON, LAT0 - (gz0 + (j + 0.5) * CELL) / M_LAT));
 }
+// Microsoft's building footprints (ODbL): every building traced from imagery.
+// Skip any that an OSM outline already covers.
+const inGrid = (x, z) => x > gx0 && x < gx1 && z > gz0 && z < gz1;
+const osmIndex = new Map();   // 50 m buckets of OSM building rects
+const bucket = (x, z) => `${Math.floor(x / 50)},${Math.floor(z / 50)}`;
+for (const b of buildings) {
+  if (b.pts.length < 3) continue;
+  b.rect = rect(b.pts);
+  const k = bucket(b.rect.cx, b.rect.cz);
+  if (!osmIndex.has(k)) osmIndex.set(k, []);
+  osmIndex.get(k).push(b);
+}
+const insidePoly = (x, z, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, az] = pts[i], [bx, bz] = pts[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+const coveredByOSM = (x, z) => {
+  const i = Math.floor(x / 50), j = Math.floor(z / 50);
+  for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const b of osmIndex.get(`${i + a},${j + c}`) || []) if (insidePoly(x, z, b.pts)) return true;
+  return false;
+};
+let msAdded = 0, msSkipped = 0;
+for (const file of fs.readdirSync(SRC).filter((n) => /^ms_\d+\.geojsonl\.gz$/.test(n))) {
+  const text = zlib.gunzipSync(fs.readFileSync(path.join(SRC, file))).toString('utf8');
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    const i = line.indexOf('"coordinates"'); if (i < 0) continue;
+    const first = line.indexOf('[[[', i);
+    const m = /\[\s*(-?[\d.]+),\s*(-?[\d.]+)\]/.exec(line.slice(first + 2, first + 60));
+    if (!m || !inGrid(toX(+m[1]), toZ(+m[2]))) continue;
+    const g = JSON.parse(line);
+    const ring = g.geometry.coordinates[0].map(([lon, lat]) => [r1(toX(lon)), r1(toZ(lat))]);
+    const r = rect(ring);
+    if (coveredByOSM(r.cx, r.cz)) { msSkipped++; continue; }
+    const hgt = g.properties?.height > 0 ? g.properties.height : undefined;
+    buildings.push({ use: 'yes', src: 'ms', h: hgt, pts: ring.slice(0, -1), rect: r });
+    msAdded++;
+  }
+}
+
+// Which way each building faces: toward its nearest street (front door side).
+const roadIndex = new Map();
+for (const r of roads) {
+  if (!['street', 'main', 'highway', 'drive'].includes(r.kind)) continue;
+  for (let i = 1; i < r.pts.length; i++) {
+    const a = r.pts[i - 1], b = r.pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 40));
+    for (let k = 0; k <= n; k++) {
+      const key = bucket(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
+      if (!roadIndex.has(key)) roadIndex.set(key, new Set());
+      roadIndex.get(key).add(r);
+    }
+  }
+}
+function nearestRoad(x, z, kinds) {
+  let best = null, bd = Infinity;
+  const i = Math.floor(x / 50), j = Math.floor(z / 50);
+  for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) {
+    for (const r of roadIndex.get(`${i + a},${j + c}`) || []) {
+      if (kinds && !kinds.includes(r.kind)) continue;
+      for (let k = 1; k < r.pts.length; k++) {
+        const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k];
+        const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+        const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+        if (d < bd) { bd = d; best = { x: px, z: pz, d, road: r }; }
+      }
+    }
+  }
+  return best;
+}
+const houses = [];
+for (const b of buildings) {
+  const r = b.rect || rect(b.pts);
+  const area = polyArea(b.pts);
+  const near = nearestRoad(r.cx, r.cz, ['street', 'main', 'highway']) || nearestRoad(r.cx, r.cz, null);
+  // Facing: the rectangle side that points at the street.
+  let face = 0;
+  if (near) {
+    const to = Math.atan2(near.z - r.cz, near.x - r.cx);
+    let best = Infinity;
+    for (let q = 0; q < 4; q++) { const a = r.ang + q * Math.PI / 2; const dlt = Math.abs(Math.atan2(Math.sin(to - a), Math.cos(to - a))); if (dlt < best) { best = dlt; face = q; } }
+  }
+  // w is along the street-facing side, d goes back from it.
+  const along = face % 2 === 0 ? r.d : r.w, deep = face % 2 === 0 ? r.w : r.d;
+  houses.push([r1(r.cx), r1(r.cz), r1(along), r1(deep), Math.round((r.ang + face * Math.PI / 2) * 1000) / 1000,
+    b.h ? r1(b.h) : 0, Math.round(area), b.src === 'ms' ? 1 : 0, near ? r1(near.d) : -1, b.kind ? b.kind : b.use === 'yes' ? '' : b.use]);
+}
+
 // Places: kind and position only (no business names).
 for (const e of [...osm.nodes.values(), ...osm.ways.values()]) {
   const t = e.tags || {};
@@ -336,13 +457,19 @@ const map = {
   credit: '© OpenStreetMap contributors (ODbL); USGS 3D Elevation Program; USGS NLCD 2021',
   origin: { lat: LAT0, lon: LON0, ground: Math.round(ground0 * 100) / 100, note: '211 5th Ave, Fruitport' },
   grid: { ...grid, height: 'height.bin (Int16 dm)', cover: 'cover.bin (Uint8 NLCD class)' },
-  named, roads, buildings, water, forest, landuse, places,
+  named, roads, water, forest, landuse, places,
+  // every building, as its real rectangle: [cx, cz, width along the street, depth, facing angle
+  // (radians, the direction the front points, atan2(z, x)), height (0 = unknown), footprint m²,
+  // source (0 OSM, 1 Microsoft), distance to its street, kind/use]
+  buildingFields: ['cx', 'cz', 'w', 'd', 'face', 'h', 'area', 'src', 'street', 'use'],
+  buildings: houses,
 };
 fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
 
 const kb = (f) => (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0) + ' KB';
 console.log(`grid ${grid.nx} x ${grid.nz} @ ${CELL} m  (x ${gx0}..${gx1}, z ${gz0}..${gz1})`);
 console.log(`ground at start ${ground0.toFixed(2)} m; relief ${lo.toFixed(1)} .. ${hi.toFixed(1)} m`);
+console.log(`buildings: OSM ${buildings.length - msAdded}, Microsoft added ${msAdded}, skipped as duplicates ${msSkipped}`);
 console.log(`roads ${roads.length}, buildings ${buildings.length}, water ${water.length}, forest ${forest.length}, landuse ${landuse.length}, places ${places.length}`);
 const hist = {}; for (const c of cover) hist[c] = (hist[c] || 0) + 1;
 console.log('cover %:', Object.entries(hist).map(([k, v]) => k + ':' + (v / cover.length * 100).toFixed(1)).join(' '));

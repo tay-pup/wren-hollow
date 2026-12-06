@@ -1,7 +1,8 @@
 // Atmosphere profiles. Zones switch between these and the renderer blends.
 // Any field left out falls back to DEFAULT_PROFILE in render/Atmosphere.js.
 export const PROFILES = {
-  // Alder Street: violet fog, sodium lamps, light drizzle (the reference look).
+  // The village: violet fog, sodium lamps, light snow (December; it was drizzle
+  // before the map moved to Michigan).
   alder_fog: {
     fogColor: '#3b3756',
     fogDensity: 0.026,
@@ -21,8 +22,8 @@ export const PROFILES = {
     shadowTint: [0.014, 0.01, 0.03],
     highTint: [1.08, 0.96, 0.82],
     bloom: 0.65,
-    weather: 'rain',
-    weatherAmount: 0.25,
+    weather: 'snow',
+    weatherAmount: 0.3,
     wind: 0.35,
     snow: 0.9,
   },

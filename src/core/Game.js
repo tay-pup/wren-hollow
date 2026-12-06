@@ -49,6 +49,7 @@ export class Game {
     this.lights = this.renderer.lights;
 
     this.world = new World(this);
+    await this.world.load();
     this.world.build();
 
     this.entities = new EntityManager(this);

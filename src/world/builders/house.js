@@ -76,9 +76,11 @@ function gableRoof(b, w, d, yT, rh, o, roofColor, sidingColor) {
 
 // Builds one house in world space through `b` and registers its colliders
 // and porch light. Returns anchors other systems use (door, porch, lamp).
-export function buildHouse(b, rng, { x, y, z, rot, lots }, ctx) {
-  const w = rng.float(8, 11.5), d = rng.float(7.5, 10);
-  const stories = rng.chance(0.4) ? 2 : 1;
+// Optional real size: w (along the street) and d (back from it), from the map's
+// footprint; stories from its height when known.
+export function buildHouse(b, rng, { x, y, z, rot, w: W, d: D, stories: S }, ctx) {
+  const w = W ?? rng.float(8, 11.5), d = D ?? rng.float(7.5, 10);
+  const stories = S ?? (rng.chance(0.4) ? 2 : 1);
   const wallH = stories * 2.9;
   const base = 0.55;
   const yT = base + wallH;
@@ -184,10 +186,10 @@ export function buildHouse(b, rng, { x, y, z, rot, lots }, ctx) {
     });
   }
 
-  // Colliders (rotations are multiples of 90 degrees, so world AABBs are exact).
+  // Colliders: boxes turned with the house (real houses sit at any angle).
   const aabb = (lx0, lx1, lz0, lz1, minY, maxY) => {
     const a = toWorld(lx0, 0, lz0), c = toWorld(lx1, 0, lz1);
-    ctx.colliders.addBox((a.x + c.x) / 2, (a.z + c.z) / 2, Math.abs(c.x - a.x), Math.abs(c.z - a.z), minY, maxY, 'house');
+    ctx.colliders.addOBox((a.x + c.x) / 2, (a.z + c.z) / 2, lx1 - lx0, lz1 - lz0, rot, minY, maxY, 'house');
   };
   aabb(-w / 2 - 0.1, w / 2 + 0.1, -d / 2 - 0.1, d / 2 + 0.1, y - 2, y + yT + rh + 2);
   for (const sx of [-1, 1]) {
@@ -197,7 +199,7 @@ export function buildHouse(b, rng, { x, y, z, rot, lots }, ctx) {
 
   const rectW = (lx0, lx1, lz0, lz1) => {
     const a = toWorld(lx0, 0, lz0), c = toWorld(lx1, 0, lz1);
-    return { cx: (a.x + c.x) / 2, cz: (a.z + c.z) / 2, sx: Math.abs(c.x - a.x), sz: Math.abs(c.z - a.z) };
+    return { cx: (a.x + c.x) / 2, cz: (a.z + c.z) / 2, sx: lx1 - lx0, sz: lz1 - lz0, rot };
   };
 
   return {

@@ -141,8 +141,8 @@ export function buildAlder(world, ctx) {
         info.street = s.id; info.side = side; info.v = v;
         world.houses.push(info);
         placed.push(v);
-        world.addPlatform(info.porchBox.cx, info.porchBox.cz, info.porchBox.sx, info.porchBox.sz, info.porchBox.top);
-        world.addPlatform(info.stepBox.cx, info.stepBox.cz, info.stepBox.sx, info.stepBox.sz, info.stepBox.top);
+        world.addPlatform(info.porchBox.cx, info.porchBox.cz, info.porchBox.sx, info.porchBox.sz, info.porchBox.top, rot);
+        world.addPlatform(info.stepBox.cx, info.stepBox.cz, info.stepBox.sx, info.stepBox.sz, info.stepBox.top, rot);
 
         // Front walk from the steps to the sidewalk.
         const [su, sv] = toL(s, info.steps.x, info.steps.z);

@@ -10,6 +10,8 @@ import { FarLights } from '../render/FarLights.js';
 import { Vegetation } from './Vegetation.js';
 import { buildAlder } from './regions/alder.js';
 import { buildForest } from './regions/forest.js';
+import { buildFruitport } from './regions/fruitport.js';
+import { MapData } from './MapData.js';
 
 const CELL = 96;        // merged static geometry
 const _near = new THREE.Vector3();
@@ -40,6 +42,18 @@ export class World {
     this.variants = new Map();  // variant -> { geometry, lod, material, collider, maxDist }
   }
 
+  // The real map (Fruitport, docs/world/CITY.md). If it can't load, the old
+  // invented valley is built instead, so the game always starts.
+  async load() {
+    try {
+      this.map = await MapData.load();
+      this.terrain = new Terrain({ map: this.map });
+    } catch (e) {
+      console.warn('[world] map failed to load, building the old valley', e);
+      this.map = null;
+    }
+  }
+
   heightAt(x, z) { return this.terrain.heightAt(x, z); }
 
   // Walkable height: terrain, or a raised platform (porch, step) if close enough to step onto.
@@ -47,6 +61,11 @@ export class World {
     let h = this.terrain.heightAt(x, z);
     for (const p of this.platforms) {
       if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+      if (p.rot) {
+        // turned platform: test in its own frame
+        const dx = x - p.cx, dz = z - p.cz;
+        if (Math.abs(dx * p.c - dz * p.s) > p.hx || Math.abs(dx * p.s + dz * p.c) > p.hz) continue;
+      }
       if (p.top > h && p.top <= feetY + 0.45) h = p.top;
     }
     return h;
@@ -76,8 +95,11 @@ export class World {
     return hit;
   }
 
-  addPlatform(cx, cz, sx, sz, top) {
-    this.platforms.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, top });
+  addPlatform(cx, cz, sx, sz, top, rot = 0) {
+    if (!rot) { this.platforms.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, top }); return; }
+    const c = Math.cos(rot), s = Math.sin(rot), hx = sx / 2, hz = sz / 2;
+    const ex = Math.abs(c) * hx + Math.abs(s) * hz, ez = Math.abs(s) * hx + Math.abs(c) * hz;
+    this.platforms.push({ minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez, top, rot: true, cx, cz, c, s, hx, hz });
   }
 
   cell(x, z) {
@@ -124,9 +146,10 @@ export class World {
     this.terrain.build(this.scene, this.terrainMat);
     const tTerrain = lap();
     const ctx = { lights: this.lights, colliders: this.colliders, world: this, group: null };
-    buildAlder(this, ctx);
+    if (this.map) buildFruitport(this, ctx);
+    else buildAlder(this, ctx);
     const tTown = lap();
-    buildForest(this, ctx);
+    if (!this.map) buildForest(this, ctx);
     const tForest = lap();
 
     // Static cells -> one mesh each.

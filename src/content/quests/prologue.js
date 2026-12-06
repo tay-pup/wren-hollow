@@ -20,6 +20,15 @@ const yawToward = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z)); 
 
 function setWindows(g, amount) {
   const L = g.lights;
+  if (g.world.map) {
+    // Fruitport: everything but the home block (90 m around the house) goes dark.
+    const h = g.world.landmarks.home.porch, B = 90, F = 20000;
+    L.setBlackout(0, -F, -F, F, h.z - B, amount);
+    L.setBlackout(1, -F, h.z + B, F, F, amount);
+    L.setBlackout(2, -F, h.z - B, h.x - B, h.z + B, amount);
+    L.setBlackout(3, h.x + B, h.z - B, F, h.z + B, amount);
+    return;
+  }
   L.setBlackout(0, -2000, HOME_BLOCK_Z, 2000, 2000, amount);
   L.setBlackout(1, -2000, -2000, -60, HOME_BLOCK_Z, amount);
   L.setBlackout(2, 60, -2000, 2000, HOME_BLOCK_Z, amount);

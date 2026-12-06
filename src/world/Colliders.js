@@ -2,6 +2,10 @@
 // Boxes (houses, cars, fences) and circles (poles, trunks, cans) live in a
 // spatial hash so the player and creatures query only nearby shapes.
 const CELL = 16;
+// world <-> a turned box's frame (rotation about +y by the box's angle, three.js convention)
+const toLocal = (r, x, z, out) => { const dx = x - r.cx, dz = z - r.cz; out[0] = dx * r.c - dz * r.s; out[1] = dx * r.s + dz * r.c; return out; };
+const dirLocal = (r, x, z, out) => { out[0] = x * r.c - z * r.s; out[1] = x * r.s + z * r.c; return out; };
+const _l = [0, 0], _d = [0, 0];
 
 export class Colliders {
   constructor() {
@@ -30,6 +34,21 @@ export class Colliders {
   addBox(cx, cz, sx, sz, minY = -10, maxY = 10, tag = null) {
     const s = { type: 'box', minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, minY, maxY, tag };
     return this.insert(s, s.minX, s.maxX, s.minZ, s.maxZ);
+  }
+
+  // A box turned by `ang` radians about +y (real buildings sit at any angle).
+  // Stored in its own frame: the hash gets its world bounds, and every query
+  // turns the point or ray into that frame and reuses the box maths.
+  addOBox(cx, cz, sx, sz, ang, minY = -10, maxY = 10, tag = null) {
+    const c = Math.cos(ang), sn = Math.sin(ang);
+    if (Math.abs(sn) < 1e-4 || Math.abs(c) < 1e-4) {
+      const swap = Math.abs(c) < 1e-4;
+      return this.addBox(cx, cz, swap ? sz : sx, swap ? sx : sz, minY, maxY, tag);
+    }
+    const hx = sx / 2, hz = sz / 2;
+    const ex = Math.abs(c) * hx + Math.abs(sn) * hz, ez = Math.abs(sn) * hx + Math.abs(c) * hz;
+    const s = { type: 'box', minX: -hx, maxX: hx, minZ: -hz, maxZ: hz, minY, maxY, tag, rot: { cx, cz, c, s: sn } };
+    return this.insert(s, cx - ex, cx + ex, cz - ez, cz + ez);
   }
 
   addCircle(x, z, r, minY = -10, maxY = 10, tag = null) {
@@ -68,24 +87,33 @@ export class Colliders {
             hit = true;
           }
         } else {
-          const nx = Math.max(s.minX, Math.min(pos.x, s.maxX));
-          const nz = Math.max(s.minZ, Math.min(pos.z, s.maxZ));
-          const dx = pos.x - nx, dz = pos.z - nz;
+          let px = pos.x, pz = pos.z;
+          if (s.rot) { toLocal(s.rot, px, pz, _l); px = _l[0]; pz = _l[1]; }
+          const nx = Math.max(s.minX, Math.min(px, s.maxX));
+          const nz = Math.max(s.minZ, Math.min(pz, s.maxZ));
+          const dx = px - nx, dz = pz - nz;
           const d2 = dx * dx + dz * dz;
           if (d2 < radius * radius) {
+            let qx = px, qz = pz;
             if (d2 > 1e-8) {
               const d = Math.sqrt(d2), push = (radius - d) / d;
-              pos.x += dx * push;
-              pos.z += dz * push;
+              qx += dx * push;
+              qz += dz * push;
             } else {
               // Center inside the box: exit through the nearest side.
-              const l = pos.x - s.minX, r = s.maxX - pos.x, b = pos.z - s.minZ, t = s.maxZ - pos.z;
+              const l = px - s.minX, r = s.maxX - px, b = pz - s.minZ, t = s.maxZ - pz;
               const m = Math.min(l, r, b, t);
-              if (m === l) pos.x = s.minX - radius;
-              else if (m === r) pos.x = s.maxX + radius;
-              else if (m === b) pos.z = s.minZ - radius;
-              else pos.z = s.maxZ + radius;
+              if (m === l) qx = s.minX - radius;
+              else if (m === r) qx = s.maxX + radius;
+              else if (m === b) qz = s.minZ - radius;
+              else qz = s.maxZ + radius;
             }
+            if (s.rot) {
+              // back to the world: inverse rotation
+              const r = s.rot;
+              pos.x = r.cx + qx * r.c + qz * r.s;
+              pos.z = r.cz - qx * r.s + qz * r.c;
+            } else { pos.x = qx; pos.z = qz; }
             hit = true;
           }
         }
@@ -101,8 +129,10 @@ export class Colliders {
     const dx = bx - ax, dz = bz - az;
     this.query(minX, maxX, minZ, maxZ, (s) => {
       if (blocked || s.type !== 'box' || y < s.minY || y > s.maxY) return;
+      let px = ax, pz = az, qx = dx, qz = dz;
+      if (s.rot) { toLocal(s.rot, ax, az, _l); px = _l[0]; pz = _l[1]; dirLocal(s.rot, dx, dz, _d); qx = _d[0]; qz = _d[1]; }
       let t0 = 0, t1 = 1;
-      for (const [p, d, lo, hi] of [[ax, dx, s.minX, s.maxX], [az, dz, s.minZ, s.maxZ]]) {
+      for (const [p, d, lo, hi] of [[px, qx, s.minX, s.maxX], [pz, qz, s.minZ, s.maxZ]]) {
         if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return; continue; }
         let ta = (lo - p) / d, tb = (hi - p) / d;
         if (ta > tb) [ta, tb] = [tb, ta];
@@ -123,8 +153,10 @@ export class Colliders {
     const ex = ox + dx * maxT, ez = oz + dz * maxT;
     this.query(Math.min(ox, ex), Math.max(ox, ex), Math.min(oz, ez), Math.max(oz, ez), (s) => {
       if (s.type === 'box') {
+        let px = ox, pz = oz, qx = dx, qz = dz;
+        if (s.rot) { toLocal(s.rot, ox, oz, _l); px = _l[0]; pz = _l[1]; dirLocal(s.rot, dx, dz, _d); qx = _d[0]; qz = _d[1]; }
         let t0 = 0, t1 = best;
-        for (const [p, d, lo, hi] of [[ox, dx, s.minX, s.maxX], [oy, dy, s.minY, s.maxY], [oz, dz, s.minZ, s.maxZ]]) {
+        for (const [p, d, lo, hi] of [[px, qx, s.minX, s.maxX], [oy, dy, s.minY, s.maxY], [pz, qz, s.minZ, s.maxZ]]) {
           if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return; continue; }
           let ta = (lo - p) / d, tb = (hi - p) / d;
           if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }

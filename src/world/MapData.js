@@ -1,0 +1,142 @@
+import { fbm2, noise2, smoothstep } from '../core/rng.js';
+
+// The real map (docs/world/CITY.md): Fruitport Township's terrain, land cover,
+// roads and buildings, baked by tools/map/import.mjs into assets/map/fruitport/.
+// Game metres: x east, z south, origin at 211 5th Ave, y relative to its ground.
+//
+// Land-cover classes (USGS NLCD 2021).
+export const COVER = {
+  WATER: 11, OPEN_DEV: 21, LOW_DEV: 22, MID_DEV: 23, HIGH_DEV: 24, BARREN: 31,
+  DECIDUOUS: 41, EVERGREEN: 42, MIXED: 43, SHRUB: 52, GRASS: 71, PASTURE: 81, CROPS: 82,
+  WOODY_WETLAND: 90, MARSH: 95,
+};
+export const isForest = (c) => c === 41 || c === 42 || c === 43 || c === 90;
+export const isDeveloped = (c) => c >= 21 && c <= 24;
+
+const BUCKET = 50;   // spatial hash for roads and buildings, metres
+
+export class MapData {
+  static async load(base = 'assets/map/fruitport/') {
+    const [json, h, c] = await Promise.all([
+      fetch(base + 'map.json').then((r) => r.json()),
+      fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
+      fetch(base + 'cover.bin').then((r) => r.arrayBuffer()),
+    ]);
+    return new MapData(json, new Int16Array(h), new Uint8Array(c));
+  }
+
+  constructor(json, height, cover) {
+    this.json = json;
+    const g = json.grid;
+    this.x0 = g.x0; this.z0 = g.z0; this.nx = g.nx; this.nz = g.nz; this.cell = g.cell;
+    this.x1 = this.x0 + this.nx * this.cell; this.z1 = this.z0 + this.nz * this.cell;
+    this.height = height;
+    this.cover = cover;
+    this.named = json.named;
+    this.roads = json.roads;
+    this.water = json.water;
+    // Buildings as objects (the JSON stores compact rows).
+    const F = json.buildingFields;
+    this.buildings = json.buildings.map((row) => {
+      const o = {};
+      F.forEach((k, i) => { o[k] = row[i]; });
+      return o;
+    });
+    // Each water body's surface: the lowest ground on its shore.
+    for (const w of this.water) {
+      let lo = Infinity;
+      for (const [x, z] of w.pts) lo = Math.min(lo, this.rawHeight(x, z));
+      w.level = Number.isFinite(lo) ? lo : 0;
+    }
+    this.lake = this.water.reduce((a, b) => (!a || b.pts.length > a.pts.length ? b : a), null);
+    this.roadHash = new Map();
+    for (const r of this.roads) {
+      r.half = r.w / 2;
+      for (let i = 1; i < r.pts.length; i++) {
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (BUCKET * 0.5)));
+        for (let k = 0; k <= n; k++) this.addTo(this.roadHash, ax + (bx - ax) * k / n, az + (bz - az) * k / n, r);
+      }
+    }
+  }
+
+  addTo(hash, x, z, item) {
+    const key = `${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`;
+    let s = hash.get(key);
+    if (!s) hash.set(key, (s = new Set()));
+    s.add(item);
+  }
+
+  inside(x, z) { return x > this.x0 && x < this.x1 && z > this.z0 && z < this.z1; }
+
+  // ---- rasters -------------------------------------------------------------------
+  rawHeight(x, z) {
+    const fx = (x - this.x0) / this.cell - 0.5, fz = (z - this.z0) / this.cell - 0.5;
+    const i = Math.max(0, Math.min(this.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.nz - 2, Math.floor(fz)));
+    const tx = Math.min(1, Math.max(0, fx - i)), tz = Math.min(1, Math.max(0, fz - j));
+    const H = this.height, n = this.nx, k = j * n + i;
+    const a = H[k], b = H[k + 1], c = H[k + n], d = H[k + n + 1];
+    return ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) * 0.1;
+  }
+
+  coverAt(x, z) {
+    const i = Math.floor((x - this.x0) / this.cell), j = Math.floor((z - this.z0) / this.cell);
+    if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return 0;
+    return this.cover[j * this.nx + i];
+  }
+
+  // How much of a 3x3-cell neighbourhood is water (0..1), smoothly: carves
+  // lake beds and gives the shore a slope instead of a 10 m step.
+  waterAt(x, z) {
+    const fx = (x - this.x0) / this.cell - 0.5, fz = (z - this.z0) / this.cell - 0.5;
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+    const w = (ii, jj) => (this.coverAtCell(ii, jj) === 11 ? 1 : 0);
+    return (w(i, j) * (1 - tx) + w(i + 1, j) * tx) * (1 - tz) + (w(i, j + 1) * (1 - tx) + w(i + 1, j + 1) * tx) * tz;
+  }
+  coverAtCell(i, j) { return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? 0 : this.cover[j * this.nx + i]; }
+
+  // Ground height: the real terrain, lake beds carved 2.5 m below the water,
+  // a little small-scale roughness, and beyond the data a gentle fade to the
+  // same plain (the far closures will hide that edge).
+  heightAt(x, z) {
+    const margin = 600;
+    const out = Math.max(this.x0 - x, x - this.x1, this.z0 - z, z - this.z1, 0);
+    const cx = Math.min(Math.max(x, this.x0 + 1), this.x1 - 1), cz = Math.min(Math.max(z, this.z0 + 1), this.z1 - 1);
+    let h = this.rawHeight(cx, cz);
+    if (out <= 0) {
+      const wet = this.waterAt(x, z);
+      if (wet > 0) h -= 2.5 * smoothstep(0, 1, wet);
+    }
+    h += (fbm2(x * 0.03 + 3.1, z * 0.03 - 7.4, 2) - 0.5) * 0.35;
+    if (out > 0) h += (fbm2(x * 0.002, z * 0.002, 3) - 0.5) * 18 * smoothstep(0, margin * 3, out);
+    return h;
+  }
+
+  // ---- roads -----------------------------------------------------------------------
+  // Nearest road edge: { d (metres past its edge, negative = on it), road, x, z, t (unit tangent) }.
+  nearestRoad(x, z, { kinds = null, exclude = null, radius = 1 } = {}, out = {}) {
+    out.d = Infinity; out.road = null;
+    const bi = Math.floor(x / BUCKET), bj = Math.floor(z / BUCKET);
+    for (let a = -radius; a <= radius; a++) for (let c = -radius; c <= radius; c++) {
+      const set = this.roadHash.get(`${bi + a},${bj + c}`);
+      if (!set) continue;
+      for (const r of set) {
+        if (r === exclude || (kinds && !kinds.includes(r.kind))) continue;
+        const P = r.pts;
+        for (let k = 1; k < P.length; k++) {
+          const ax = P[k - 1][0], az = P[k - 1][1], dx = P[k][0] - ax, dz = P[k][1] - az;
+          if (Math.min(ax, ax + dx) - x > 60 || x - Math.max(ax, ax + dx) > 60 || Math.min(az, az + dz) - z > 60 || z - Math.max(az, az + dz) > 60) continue;
+          const L = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+          const px = ax + dx * t, pz = az + dz * t;
+          const d = Math.hypot(x - px, z - pz) - r.half;
+          if (d < out.d) { const l = Math.sqrt(L); out.d = d; out.road = r; out.x = px; out.z = pz; out.tx = dx / l; out.tz = dz / l; }
+        }
+      }
+    }
+    return out;
+  }
+}
+
+// Soft, cheap variety for anything placed from the map.
+export const jitter = (x, z, s = 1) => (noise2(x * 0.37 * s, z * 0.37 * s) - 0.5) * 2;

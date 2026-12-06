@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fbm2, ridge2, smoothstep, noise2 } from '../core/rng.js';
 import { SURF } from '../render/GeometryBuilder.js';
+import { isForest, isDeveloped } from './MapData.js';
 
 const _c = new THREE.Color();
 const GRASS = new THREE.Color('#353a24');
@@ -8,6 +9,11 @@ const GRASS_DRY = new THREE.Color('#4a4430');
 const DIRT = new THREE.Color('#2e2820');
 const ROCK = new THREE.Color('#3f3f45');
 const SNOW = new THREE.Color('#b9bfcf');
+const LAWN = new THREE.Color('#3c4129');
+const FIELD = new THREE.Color('#57503a');
+const FLOOR = new THREE.Color('#2a241d');     // leaf litter under the woods
+const MARSH = new THREE.Color('#3a3a2a');
+const BED = new THREE.Color('#1a1c1c');       // lake bed
 
 const SEGS = 32;          // quads per tile edge (33x33 vertices)
 const FALLBACK_LEVEL = 2; // 4 km tiles: always built, always cover the world
@@ -21,8 +27,10 @@ const FALLBACK_LEVEL = 2; // 4 km tiles: always built, always cover the world
 // skirts hide seams between levels. A missing tile is covered by its nearest
 // built ancestor (or its built children) until it's ready, so there are no holes.
 export class Terrain {
-  constructor({ size = 16384, minTile = 64, townRadius = 260 } = {}) {
-    this.size = size;
+  constructor({ size = 16384, minTile = 64, townRadius = 260, map = null } = {}) {
+    // With the real map (MapData) the ground, cover and canopy come from it.
+    this.map = map;
+    this.size = map ? 32768 : size;
     this.minTile = minTile;
     this.townRadius = townRadius;
     this.detail = 2.8;
@@ -37,6 +45,7 @@ export class Terrain {
   }
 
   heightAt(x, z) {
+    if (this.map) return this.map.heightAt(x, z);
     const r = Math.hypot(x, z);
     const wild = smoothstep(this.townRadius, this.townRadius * 2, r);
     let h = (fbm2(x * 0.008 + 3.1, z * 0.008 - 7.4, 3) - 0.5) * 2.6;
@@ -57,6 +66,10 @@ export class Terrain {
 
   // Ground classification used for color, surface and footstep sounds.
   surfaceAt(x, z, h, slope) {
+    if (this.map) {
+      const c = this.map.coverAt(x, z);
+      return isDeveloped(c) || c === 71 || c === 81 || c === 82 ? 'grass' : 'dirt';
+    }
     if (h > 95 + noise2(x * 0.02, z * 0.02) * 30) return 'snow';
     if (slope > 0.75) return 'rock';
     const r = Math.hypot(x, z);
@@ -67,6 +80,11 @@ export class Terrain {
   // world/regions/forest.js plants trees; the terrain shader draws canopy here
   // past the tree draw distance.
   forestAt(x, z, h, slope) {
+    if (this.map) {
+      const c = this.map.coverAt(x, z);
+      if (!isForest(c)) return c === 52 ? 0.25 : 0;
+      return (c === 90 ? 0.7 : 0.85) + noise2(x * 0.02, z * 0.02) * 0.15;
+    }
     const r = Math.hypot(x, z);
     if (r < 230 || slope > 0.55) return 0;
     const line = 260 + noise2(x * 0.004, z * 0.004) * 120;   // treeline
@@ -76,6 +94,14 @@ export class Terrain {
   }
 
   colorAt(x, z, h, slope, out) {
+    if (this.map) {
+      const c = this.map.coverAt(x, z), n = noise2(x * 0.05, z * 0.05);
+      if (this.map.waterAt(x, z) > 0.5) return [out.copy(BED), SURF.ground];
+      if (isForest(c)) return [out.copy(FLOOR).lerp(DIRT, n * 0.6), SURF.ground];
+      if (c === 90 || c === 95) return [out.copy(MARSH).lerp(FLOOR, n), SURF.ground];
+      if (c === 81 || c === 82) return [out.copy(FIELD).lerp(GRASS_DRY, n * 0.6), SURF.ground];
+      return [out.copy(LAWN).lerp(GRASS_DRY, n * 0.5), SURF.ground];
+    }
     const kind = this.surfaceAt(x, z, h, slope);
     const n = noise2(x * 0.05, z * 0.05);
     if (kind === 'snow') return [out.copy(SNOW).multiplyScalar(0.85 + n * 0.2), SURF.snow];

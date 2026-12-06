@@ -51,32 +51,56 @@ export class TitleScreen {
   }
 
   // ---- shots ----------------------------------------------------------------
+  // Everything is placed in the home's own frame: f points out of the front door
+  // toward the street, l runs along the street. So the shots follow the house
+  // wherever the map puts it (Fruitport now; the old valley as a fallback).
   buildShots() {
     const g = this.game, w = g.world;
     const home = w.landmarks.home;
-    const hz = home.porch.z;
+    const f = new THREE.Vector3(Math.sin(home.rot), 0, Math.cos(home.rot));
+    const l = new THREE.Vector3(f.z, 0, -f.x);
+    const P = home.porch;
+    // How far the street is in front of the porch (old valley: about 15 m).
+    const st = w.landmarks.street;
+    const toStreet = st ? Math.max(8, (st.x - P.x) * f.x + (st.z - P.z) * f.z) : 15;
+    const half = st ? st.half : 4;
     const gy = (x, z) => w.heightAt(x, z);
-    const shot = (x, y, z, lx, ly, lz, fov) => ({
-      pos: new THREE.Vector3(x, gy(x, z) + y, z),
-      look: new THREE.Vector3(lx, gy(lx, lz) + ly, lz),
-      fov,
-    });
-    // v3 (2026-12-06): the house is the picture. A long lens from the far
-    // sidewalk, so the house fills the frame and the street runs between us
-    // and it: every passing car's headlights wash across the yard and the porch.
-    const px = home.porch.x;
+    const at = (df, dl, y) => { const x = P.x + f.x * df + l.x * dl, z = P.z + f.z * df + l.z * dl; return new THREE.Vector3(x, gy(x, z) + y, z); };
+    // v3: the house is the picture. A long lens from the far sidewalk, the street
+    // between us and the house, so every passing car washes the yard and porch.
+    // The lens is set by the distance, so the house fills the frame the same way.
+    // Fruitport's village houses sit far back (211 5th Ave: ~33 m), so the camera
+    // stands in the front yard near the street; headlights sweep in from behind it.
+    const back = THREE.MathUtils.clamp(toStreet - half - 3, 12, 24);
+    const fovFor = (d, span) => THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(span / 2 / d)), 20, 50);
+    // Step sideways until nothing (a lamp post, a pole, a tree) stands in the first
+    // 12 m of the view.
+    const clear = (pos, look) => {
+      const dx = look.x - pos.x, dz = look.z - pos.z, L = Math.hypot(dx, dz);
+      let ok = true;
+      for (let t = 1; t < 12 && ok; t += 1) {
+        const x = pos.x + dx / L * t, z = pos.z + dz / L * t;
+        w.colliders.query(x - 1.4, x + 1.4, z - 1.4, z + 1.4, (c) => { if (c.type === 'circle' && Math.hypot(c.x - x, c.z - z) < c.r + 1.2) ok = false; });
+      }
+      return ok;
+    };
+    let side = -12;
+    for (let i = 0; i < 8 && !clear(at(back, side, 1.45), at(-3.2, -4.2, 2.9)); i++) side += i % 2 ? 5 + i : -(5 + i);
+    const main = { pos: at(back, side, 1.45), look: at(-3.2, side * 0.35, 2.9), fov: fovFor(Math.hypot(back, side), 17) };
     this.shots = {
-      // Across the street, a little south: the house three-quarters on, porch light,
-      // the lit windows, the lamp post at the edge of frame.
-      press: shot(-5.2, 1.45, hz - 12, px + 3.2, 2.9, hz - 4.2, 40),
-      main: shot(-5.2, 1.45, hz - 12, px + 3.2, 2.9, hz - 4.2, 40),
-      // Further down the far sidewalk, looking back up Alder past the house:
-      // the line of lamps going off into the snow.
-      episodes: shot(-5.6, 1.35, hz - 16, 3, 2.4, hz + 40, 46),
+      press: main,
+      main,
+      // Along the far sidewalk, looking up the street past the house: the line of lamps.
+      episodes: { pos: at(back + 0.5, -16, 1.35), look: at(back - 10, 40, 2.4), fov: 46 },
       // Up the street and high, looking down on the house and the block.
-      settings: shot(-9, 6.5, hz - 26, px, 1.2, hz + 4, 50),
+      settings: { pos: at(back + 4, -26, 6.5), look: at(0, 4, 1.2), fov: fovFor(Math.hypot(back + 4, 26), 30) },
     };
     this.shots.achievements = this.shots.settings;
+    // The street the cars drive: through the point in front of the house, along l.
+    this.road = {
+      x: st ? st.x : P.x + f.x * toStreet, z: st ? st.z : P.z + f.z * toStreet,
+      tx: st ? st.tx : l.x, tz: st ? st.tz : l.z, half,
+    };
   }
 
   goTo(name, instant = false) {
@@ -101,19 +125,18 @@ export class TitleScreen {
     const mesh = new THREE.Mesh(b.build(), g.world.mat);
     mesh.visible = false;
     g.scene.add(mesh);
-    const lamp = (side) => g.lights.addLamp({
+    const lamp = () => g.lights.addLamp({
       position: new THREE.Vector3(), direction: new THREE.Vector3(0, -0.12, 1),
       color: '#fff1d8', intensity: 55, range: 36, outer: 0.5, inner: 0.16,
       cone: false, halo: 0, kind: 'headlight', on: false,
     });
-    this.car = { mesh, lights: [lamp(-1), lamp(1)], active: false, z: 0, dir: 1, x: 0, speed: 11 };
+    this.car = { mesh, lights: [lamp(), lamp()], active: false, s: 0, dir: 1, speed: 11 };
   }
 
   startCar() {
-    const c = this.car, hz = this.game.world.landmarks.home.porch.z;
+    const c = this.car;
     c.dir = this.rng.chance(0.5) ? 1 : -1;
-    c.x = c.dir > 0 ? 2.0 : -2.0;      // drive on the right
-    c.z = hz - c.dir * 240;          // far out in the fog, never in sight
+    c.s = -c.dir * 240;                // far out in the fog, never in sight
     c.speed = this.rng.float(9, 13);
     c.active = true;
     c.mesh.visible = true;
@@ -131,25 +154,29 @@ export class TitleScreen {
 
   updateCar(dt) {
     this.ensureCar();
-    const c = this.car, w = this.game.world, hz = w.landmarks.home.porch.z;
+    const c = this.car, w = this.game.world, R = this.road;
     if (!c.active) {
       this.carTimer -= dt;
       if (this.carTimer <= 0) { this.startCar(); this.carTimer = this.rng.float(16, 34); }
       return;
     }
-    c.z += c.dir * c.speed * dt;
-    if (Math.abs(c.z - hz) > 250) { this.stopCar(); return; }
+    c.s += c.dir * c.speed * dt;
+    if (Math.abs(c.s) > 250) { this.stopCar(); return; }
     c.age += dt;
     const lv = Math.min(1, c.age / 1.5);           // lamps fade up, they never pop on
     for (const l of c.lights) if (l.level !== lv) { l.level = lv; this.game.lights.version++; }
-    const y = w.heightAt(c.x, c.z);
-    c.mesh.position.set(c.x, y + 0.05, c.z);
-    c.mesh.rotation.y = c.dir > 0 ? 0 : Math.PI;
+    // heading and the right-hand lane
+    const hx = R.tx * c.dir, hz = R.tz * c.dir, rx = -hz, rz = hx;
+    const lane = Math.min(2, R.half * 0.5);
+    const x = R.x + R.tx * c.s + rx * lane, z = R.z + R.tz * c.s + rz * lane;
+    const y = w.heightAt(x, z);
+    c.mesh.position.set(x, y + 0.05, z);
+    c.mesh.rotation.y = Math.atan2(hx, hz);
     c.mesh.updateMatrixWorld();
     c.lights.forEach((l, i) => {
-      const s = i ? 0.62 : -0.62;
-      l.position.set(c.x + s * c.dir, y + 0.66, c.z + c.dir * 2.42);
-      l.direction.set(0, -0.13, c.dir).normalize();
+      const sd = i ? 0.62 : -0.62;
+      l.position.set(x + rx * sd + hx * 2.42, y + 0.66, z + rz * sd + hz * 2.42);
+      l.direction.set(hx, -0.13, hz).normalize();
     });
   }
 
