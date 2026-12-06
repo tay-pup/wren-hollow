@@ -44,6 +44,7 @@ async function loadDetail(url, D) {
 
 export class MapData {
   static async load(base = 'assets/map/fruitport/') {
+    let fp = null, pave = null;
     const json = await fetch(base + 'map.json').then((r) => r.json());
     const [h, c, d, t, cn] = await Promise.all([
       fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
@@ -51,8 +52,14 @@ export class MapData {
       json.detail ? loadDetail(base + json.detail.file, json.detail) : null,
       json.trees ? loadGz(base + json.trees.file) : null,
       json.trees ? loadGz(base + json.trees.canopy.file) : null,
-    ]);
+      json.footprints ? loadGz(base + json.footprints.file) : null,
+      json.pave ? loadGz(base + json.pave.file) : null,
+    ]).then((r) => { fp = r[5]; pave = r[6]; return r; });
     const m = new MapData(json, new Int16Array(h), new Uint8Array(c), d, t, cn);
+    if (fp) m.addFootprints(fp);
+    // Paved ground over the core (driveways, lots, sidewalks) from the 2022 aerial
+    // imagery: the paved share of each 1 m cell, 0..255 (import.mjs).
+    if (pave) m.pave = { ...json.pave, data: new Uint8Array(pave) };
     // The play area (play_area.json): where the player can go. Optional.
     m.playArea = await fetch(base + 'play_area.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
     return m;
@@ -105,6 +112,7 @@ export class MapData {
     }
     this.lake = this.water.reduce((a, b) => (!a || b.pts.length > a.pts.length ? b : a), null);
     this.roadHash = new Map();
+    this.buildingHash = new Map();
     for (const r of this.roads) {
       r.half = r.w / 2;
       for (let i = 1; i < r.pts.length; i++) {
@@ -113,6 +121,48 @@ export class MapData {
         for (let k = 0; k <= n; k++) this.addTo(this.roadHash, ax + (bx - ax) * k / n, az + (bz - az) * k / n, r);
       }
     }
+  }
+
+  // Each building's real outline (buildings.bin.gz, import.mjs), as b.pts: [[x, z], ...]
+  // in world metres, counter-clockwise or not (callers don't care).
+  addFootprints(buf) {
+    const dv = new DataView(buf), n = dv.getUint32(0, true);
+    if (n !== this.buildings.length) { console.warn('[map] footprints do not match the buildings; using rectangles'); return; }
+    let o = 4 + n * 2;
+    for (let i = 0; i < n; i++) {
+      const b = this.buildings[i], k = dv.getUint16(4 + i * 2, true), pts = new Array(k);
+      for (let j = 0; j < k; j++, o += 4) pts[j] = [b.cx + dv.getInt16(o, true) / 10, b.cz + dv.getInt16(o + 2, true) / 10];
+      b.pts = pts;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      b.box = [x0, z0, x1, z1];
+      for (let bx = Math.floor(x0 / BUCKET); bx <= Math.floor(x1 / BUCKET); bx++) {
+        for (let bz = Math.floor(z0 / BUCKET); bz <= Math.floor(z1 / BUCKET); bz++) this.addTo(this.buildingHash, bx * BUCKET, bz * BUCKET, b);
+      }
+    }
+  }
+
+  // The building whose real outline holds (x, z), within margin metres of its walls; or null.
+  buildingAt(x, z, margin = 0) {
+    const s = this.buildingHash.get(`${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}`);
+    if (!s) return null;
+    for (const b of s) {
+      const [x0, z0, x1, z1] = b.box;
+      if (x < x0 - margin || x > x1 + margin || z < z0 - margin || z > z1 + margin) continue;
+      const p = b.pts;
+      let inside = false;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const [ax, az] = p[i], [bx, bz] = p[j];
+        if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+        if (margin > 0) {
+          const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+          if ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2 < margin * margin) return b;
+        }
+      }
+      if (inside) return b;
+    }
+    return null;
   }
 
   addTo(hash, x, z, item) {

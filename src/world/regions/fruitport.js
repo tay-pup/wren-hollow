@@ -5,6 +5,7 @@ import { LAMP_COLOR } from '../../render/LightManager.js';
 import { buildHouse } from '../builders/house.js';
 import { buildStreetLamp, buildPowerPole, buildWires, buildTransformer } from '../builders/utility.js';
 import { buildTrashCan, buildMailbox } from '../builders/props.js';
+import { buildFootprint } from '../builders/footprint.js';
 import { makeBareTree, makeShrub, makePine, makeSnag } from '../builders/trees.js';
 import { isForest, isDeveloped } from '../MapData.js';
 
@@ -124,7 +125,7 @@ function buildBlock(b, rng, { x, y, z, rot, w, d, h, flat, windows }, ctx) {
     for (let f = 0; f < floors; f++) {
       for (let i = 0; i < per; i++) {
         const wx = -w / 2 + (i + 0.5) * (w / per), wy = 0.4 + f * 3 + 1.6;
-        const lit = rng.chance(flat ? 0.15 : 0.35);
+        const lit = !flat && rng.chance(0.35);   // flat = commercial: closed at night
         b.paint(lit ? rng.pick(GLOW) : '#0c0e15', lit ? SURF.plain : SURF.metal, lit ? rng.float(1.2, 2.4) : 0);
         b.quad([wx - 0.55, wy - 0.65, d / 2 + 0.02], [wx + 0.55, wy - 0.65, d / 2 + 0.02], [wx + 0.55, wy + 0.65, d / 2 + 0.02], [wx - 0.55, wy + 0.65, d / 2 + 0.02]);
       }
@@ -181,9 +182,13 @@ export function buildFruitport(world, ctx) {
     for (const [x, z] of r.pts) m = Math.min(m, Math.hypot(x, z));
     return m;
   };
+  const pv = map.pave;
+  const inPave = (r) => pv && r.pts.every(([x, z]) => x > pv.x0 && z > pv.z0 && x < pv.x0 + pv.nx * pv.cell && z < pv.z0 + pv.nz * pv.cell);
   for (const r of map.roads) {
     const dmin = reach(r);
     if (dmin > R.block) continue;
+    // driveways and lot aisles inside the core come from the aerial photos instead
+    if (r.kind === 'drive' && inPave(r)) continue;
     if (isSmall(r.kind) && dmin > R.small) continue;
     const step = dmin < 600 ? 4 : dmin < 2000 ? 8 : 14;
     const surf = r.kind === 'track' ? SURF.ground : r.kind === 'path' ? SURF.concrete : SURF.asphalt;
@@ -249,21 +254,71 @@ export function buildFruitport(world, ctx) {
     const rot = Math.PI / 2 - b.face;                    // the front (local +z) points at the street
     const y = Math.min(world.heightAt(b.cx, b.cz), world.heightAt(b.cx + 3, b.cz), world.heightAt(b.cx - 3, b.cz), world.heightAt(b.cx, b.cz + 3), world.heightAt(b.cx, b.cz - 3));
     const brng = new RNG(Math.round(b.cx * 7 + b.cz * 13));
-    if (houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b))) {
+    // A house that's a plain box gets the full house (porch, door, lit rooms); one whose
+    // real outline is an L or a T goes up on that outline instead (story houses always
+    // get the full house).
+    const boxy = !b.pts || b.area / Math.max(1, b.w * b.d) > 0.78;
+    if (houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b)) && (boxy || story.has(b))) {
       const w = Math.min(16, Math.max(7, b.w)), dd = Math.min(13, Math.max(6.5, b.d));
-      const stories = b.h > 6.8 ? 2 : b.h > 0 ? 1 : undefined;
+      // storeys: from the lidar's eave height where there is one (2016 survey)
+      const stories = b.eave > 0 ? (b.eave > 4.7 ? 2 : 1) : b.h > 6.8 ? 2 : b.h > 0 ? 1 : undefined;
       const info = buildHouse(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, w, d: dd - 2.1, stories }, { ...ctx, group: groupOf(b.cx, b.cz) });
       info.map = b;
       world.houses.push(info);
       built.set(b, info);
       world.addPlatform(info.porchBox.cx, info.porchBox.cz, info.porchBox.sx, info.porchBox.sz, info.porchBox.top, rot);
       world.addPlatform(info.stepBox.cx, info.stepBox.cz, info.stepBox.sx, info.stepBox.sz, info.stepBox.top, rot);
-      // a can and a mailbox out by the street
-      const fx = Math.sin(rot), fz = Math.cos(rot);
-      const mx = b.cx + fx * Math.max(6, b.street - 3.5), mz = b.cz + fz * Math.max(6, b.street - 3.5);
-      if (brng.chance(0.8)) buildMailbox(world.cell(mx, mz), { x: mx, y: world.heightAt(mx, mz), z: mz, rot: rot + Math.PI }, ctx);
-      if (brng.chance(0.6)) { const tx = mx + fz * 2, tz = mz - fx * 2; buildTrashCan(world.cell(tx, tz), { x: tx, y: world.heightAt(tx, tz), z: tz }, ctx); }
+      // The mailbox and the bins go where they really are: at the end of the house's
+      // driveway, by the street (import.mjs finds the driveway in the aerial photos).
+      // A house with no driveway found gets its mailbox at the curb in front of it and
+      // no bins (better none than in the wrong yard).
+      const curbAt = (x, z) => {
+        const n = map.nearestRoad(x, z, { kinds: ['street', 'main'] }, near);
+        if (!n.road || n.d > 60) return null;
+        let nx = -n.tz, nz = n.tx;
+        if ((b.cx - n.x) * nx + (b.cz - n.z) * nz < 0) { nx = -nx; nz = -nz; }
+        return { x: n.x, z: n.z, tx: n.tx, tz: n.tz, nx, nz, half: n.road.half };
+      };
+      if (b.dx || b.dz) {
+        const c = curbAt(b.dx, b.dz);
+        if (c) {
+          const side = brng.chance(0.5) ? 1 : -1, off = c.half + 0.9;
+          const mx = c.x + c.nx * off + c.tx * side * 2.6, mz = c.z + c.nz * off + c.tz * side * 2.6;
+          buildMailbox(world.cell(mx, mz), { x: mx, y: world.heightAt(mx, mz), z: mz, rot: Math.atan2(c.nx, c.nz) }, ctx);
+          if (brng.chance(0.55)) {           // trash day for about half the street
+            for (let k = 0; k < (brng.chance(0.4) ? 2 : 1); k++) {
+              const tx = c.x + c.nx * (off + 0.4) - c.tx * side * (2.4 + k * 0.85), tz = c.z + c.nz * (off + 0.4) - c.tz * side * (2.4 + k * 0.85);
+              buildTrashCan(world.cell(tx, tz), { x: tx, y: world.heightAt(tx, tz), z: tz }, ctx);
+            }
+          }
+        }
+      } else if (b.street > 0) {
+        const c = curbAt(b.cx, b.cz);
+        if (c) {
+          const off = c.half + 0.9, mx = c.x + c.nx * off, mz = c.z + c.nz * off;
+          buildMailbox(world.cell(mx, mz), { x: mx, y: world.heightAt(mx, mz), z: mz, rot: Math.atan2(c.nx, c.nz) }, ctx);
+        }
+      }
       full++;
+    } else if (b.pts) {
+      // on its real outline, at its real height (import.mjs: eave and ridge from the lidar)
+      const big = b.area > 420 || (b.use && !['house', 'residential', 'detached', 'yes', 'garage', 'shed'].includes(b.use));
+      const shed = b.area < 45 || b.use === 'garage' || b.use === 'shed';
+      let yb = y;
+      for (const [px, pz] of b.pts) yb = Math.min(yb, world.heightAt(px, pz));
+      const eave = b.eave > 0 ? Math.max(2.2, b.eave - 0.4) : b.h > 0 ? b.h * 0.8 : big ? brng.float(4.5, 7) : shed ? 2.6 : brng.chance(0.35) ? 5.2 : 2.9;
+      const ridge = b.ridge > 0 ? Math.max(eave, b.ridge - 0.4) : b.h > 0 ? b.h : big ? eave : eave + Math.min(b.w, b.d) * 0.3;
+      const school = b.use === 'school';
+      buildFootprint(world.cell(b.cx, b.cz), brng, {
+        pts: b.pts, y: yb, eave, ridge, rect: { cx: b.cx, cz: b.cz, w: b.w, d: b.d, rot },
+        wall: big ? brng.pick(COMMERCIAL) : brng.pick(SIDING), wallSurf: big ? SURF.brick : SURF.siding,
+        roof: big && ridge - eave < 1.3 ? '#3b3b3d' : brng.pick(ROOF), base: '#4f4d48',
+        windows: !shed && d0 < R.small, spacing: school ? 2.4 : big ? 4.5 : 3.4, winW: school ? 1.8 : 1.1,
+        // schools, stores, churches and offices are shut for the night (owner, 2026-12-06):
+        // only homes have lights on
+        lit: big ? 0 : 0.35, glow: GLOW,
+      }, ctx);
+      simple++;
     } else {
       const big = b.area > 420 || (b.use && !['house', 'residential', 'detached', 'yes', 'garage', 'shed'].includes(b.use));
       const shed = b.area < 45 || b.use === 'garage' || b.use === 'shed';
@@ -316,6 +371,7 @@ export function buildFruitport(world, ctx) {
 
   // ---- the woods, by kind ---------------------------------------------------------------
   const occupied = (x, z, r) => {
+    if (map.buildingAt(x, z, r)) return true;
     let hit = false;
     world.colliders.query(x - r, x + r, z - r, z + r, (s) => {
       if (hit) return;

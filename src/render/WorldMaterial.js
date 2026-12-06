@@ -229,6 +229,17 @@ float blackout(vec3 P) {
 uniform vec4 uLod;
 varying float vFade;
 #endif
+#ifdef PAVE
+// Paved ground from the aerial photos (driveways, lots, sidewalks; world/World.js
+// paveTexture): the paved share of each cell, filtered, so its edges are smooth.
+uniform sampler2D uPave;
+uniform vec4 uPaveRect;   // x0, z0, width, depth in metres
+float paveAt(vec3 P) {
+  vec2 uv = (P.xz - uPaveRect.xy) / uPaveRect.zw;
+  if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 0.0;
+  return smoothstep(0.3, 0.7, texture(uPave, uv).r);
+}
+#endif
 
 void main() {
 #ifdef LOD_FADE
@@ -254,6 +265,16 @@ void main() {
   float wet = 0.0, berm = 0.0;
   bool road = vSurf.y > 1.55 && vSurf.y < 2.45 && N.y > 0.5 && uSnow > 0.0;
   if (road) snow = roadSnow(vSurf.y, vWorldPos, wet, berm);
+#ifdef PAVE
+  // driveways and lots: shovelled or ploughed, so thin packed snow over concrete
+  float pv = paveAt(vWorldPos);
+  if (pv > 0.0) {
+    albedo = mix(albedo, vec3(0.30, 0.30, 0.29) * surfaceDetail(3.0, vWorldPos, N, dist), pv);
+    float dummyW, dummyB;
+    snow = mix(snow, roadSnow(2.0, vWorldPos, dummyW, dummyB), pv);
+    road = road || pv > 0.5;
+  }
+#endif
 #if SNOW_DETAIL >= 1
   N = snowBump(vWorldPos, N, dist, road ? 0.25 + berm * 1.5 : snow);
 #endif
@@ -294,9 +315,10 @@ void main() {
 
 // terrain: forest-canopy shading and a polygon offset so roads and curbs laid
 // a few centimeters above the ground win depth ties at long range.
-export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.FrontSide, wind = 0, emissiveBoost = 1, terrain = false, forestDist = null } = {}) {
+export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.FrontSide, wind = 0, emissiveBoost = 1, terrain = false, forestDist = null, pave = null } = {}) {
   const defines = { LAMP_SHADOWS: '', SHADOW_TAPS: lights.shadowTaps || 4, SNOW_DETAIL: lights.snowDetail ?? 2 };
   if (terrain) defines.TERRAIN = '';
+  if (terrain && pave) defines.PAVE = '';
   const mat = new THREE.ShaderMaterial({
     name: terrain ? 'TerrainMaterial' : 'WorldMaterial',
     uniforms: {
@@ -305,6 +327,7 @@ export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.Fron
       uEmissiveBoost: { value: emissiveBoost },
       uWind: { value: wind },
       uForestDist: forestDist ?? { value: 600 },
+      ...(terrain && pave ? { uPave: { value: pave.texture }, uPaveRect: { value: pave.rect } } : {}),
     },
     defines,
     vertexShader: WORLD_VERT,

@@ -180,6 +180,38 @@ The owner's friends know every place in Fruitport, so placement has to be right:
 - **Dev mode** (`ui/DevMode.js`, `ui/MiniMap.js`) is for checking all of this: F8,
   type tay_pup; V fly, T time, G weather, H home, N places, M the full map.
 
+## Real outlines, roofs and driveways (done 2026-12-06)
+- **Every building on its real outline.** `tools/map/import.mjs` writes each OSM or
+  Microsoft footprint, simplified to 25 cm, to `buildings.bin.gz` (0.24 MB).
+  - Non-house buildings (schools, stores, churches, barns, sheds) and L- or T-shaped
+    houses go up on that outline (`world/builders/footprint.js`): a wall per edge, a
+    collider per wall, and windows per floor on every wall.
+  - Flat roofs get a parapet; boxy pitched ones get a gable.
+  - This fixes the schools reaching into the road: before, each building was its
+    bounding rectangle, so the high school's 7,300 m² became 18,000.
+  - `MapData.buildingAt` keeps trees and shrubs out of the outlines.
+- **Roof heights from the 2016 lidar.** Eave and ridge come from the laser hits on each
+  footprint, for 1,841 buildings in the core.
+  - Ridge ≈ 2 × median − eave, which ignores trees hanging over the roof.
+  - House ridges: median 5.6 m, 90th percentile 8.6 m.
+  - Houses take their storeys from the eave.
+- **Paved ground from USDA NAIP aerial imagery** (August 2022, 0.6 m, near-infrared;
+  public domain; Microsoft Planetary Computer mirror, `tools/map/import_naip.mjs`).
+  - Pavement = grey, not dark, low NDVI.
+  - Buildings and drawn roads are cut out, the mask is cleaned, and patches under
+    10 m² are dropped.
+  - The result is `pave.u8.gz` (1 m coverage, 0.5 MB); the terrain shader draws it
+    as shovelled packed snow over concrete (`PAVE`).
+  - That gives real driveways, lots and pads. OSM service ways inside the core are
+    no longer drawn as 4 m strips.
+- **Mailboxes and bins** go at each house's real driveway mouth: where paving runs in
+  from the curb at least 5 m, found for 733 of 1,425 houses.
+  - The other houses get a mailbox at the curb and no bins.
+  - Bins are out at about half the houses.
+  - Most misses are driveways hidden under tree canopy in the summer photo.
+- **Closed at night (owner):** schools, stores, churches and offices have no lit
+  windows; only homes do.
+
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
 south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude

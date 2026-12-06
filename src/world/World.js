@@ -130,12 +130,36 @@ export class World {
     list.push({ x, y, z, ry, s, tint });
   }
 
+  // The paved-ground map as a texture for the terrain shader (WorldMaterial PAVE):
+  // 1 m cells, or 2 m on the small tiers (a quarter of the memory).
+  paveTexture() {
+    const P = this.map?.pave;
+    if (!P) return null;
+    let data = P.data, n = P.nx, cell = P.cell;
+    const tier = this.game.settings.tier;
+    if (tier === 'chromebook' || tier === 'low') {
+      const h = n >> 1, d = new Uint8Array(h * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) {
+        const k = j * 2 * n + i * 2;
+        d[j * h + i] = (data[k] + data[k + 1] + data[k + n] + data[k + n + 1]) >> 2;
+      }
+      data = d; n = h; cell *= 2;
+    }
+    const tex = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return { texture: tex, rect: new THREE.Vector4(P.x0, P.z0, n * cell, n * cell) };
+  }
+
   build() {
     const r = this.game.renderer;
     this.mat = createWorldMaterial(this.lights);
     this.treeMat = createWorldMaterial(this.lights, { wind: 1 });
     this.doubleMat = createWorldMaterial(this.lights, { side: THREE.DoubleSide });
-    this.terrainMat = createWorldMaterial(this.lights, { terrain: true, forestDist: this.forestDist });
+    this.terrainMat = createWorldMaterial(this.lights, { terrain: true, forestDist: this.forestDist, pave: this.paveTexture() });
     this.lineMat = createLineMaterial(this.lights);
 
     const t = [performance.now()];

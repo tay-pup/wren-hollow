@@ -454,7 +454,7 @@ fs.writeFileSync(path.join(OUT, 'height.bin'), Buffer.from(height.buffer));
 fs.writeFileSync(path.join(OUT, 'cover.bin'), Buffer.from(cover.buffer));
 if (fs.existsSync(path.join(OUT, 'masks.bin'))) fs.unlinkSync(path.join(OUT, 'masks.bin'));
 const map = {
-  credit: '© OpenStreetMap contributors (ODbL); USGS 3D Elevation Program; USGS NLCD 2021',
+  credit: '© OpenStreetMap contributors (ODbL); Microsoft building footprints (ODbL); USGS 3D Elevation Program; USGS NLCD 2021; USDA NAIP 2022',
   origin: { lat: LAT0, lon: LON0, ground: Math.round(ground0 * 100) / 100, note: '211 5th Ave, Fruitport' },
   grid: { ...grid, height: 'height.bin (Int16 dm)', cover: 'cover.bin (Uint8 NLCD class)' },
   named, roads, water, forest, landuse, places,
@@ -663,6 +663,238 @@ if (map.detail && (useLPC || fs.existsSync(CHMJ))) {
   }
   const hs = th.map((v) => v / 4).sort((a, b) => a - b);
   console.log(`trees in the core: ${n} (height median ${hs[n >> 1]} m, 90% ${hs[Math.floor(n * 0.9)]} m); trees.bin.gz ${(fs.statSync(path.join(OUT, 'trees.bin.gz')).size / 1e6).toFixed(2)} MB, canopy.u8.gz ${(fs.statSync(path.join(OUT, 'canopy.u8.gz')).size / 1e6).toFixed(2)} MB`);
+}
+// ---- building outlines and roofs ----------------------------------------------------------
+// The rectangles above are only for facing and quick tests: a school or a store is an L
+// or a T, and its rectangle reaches across the parking lot into the road. Every
+// building's real outline goes into buildings.bin.gz (simplified to 25 cm), in the
+// same order as map.buildings:
+//   Uint32 n, Uint16 points[n], then per building Int16 x, z pairs in decimetres
+//   from the building's centre (cx, cz).
+// In the lidar core each building also gets its roof from the 2016 point cloud: the
+// eave (10th percentile of the laser hits on its footprint, above the bare earth)
+// and the ridge. A pitched roof's hits spread evenly from eave to ridge, so the ridge
+// is about 2 x median - eave; that ignores a tree hanging over the roof better than the
+// top percentile does (capped at the 92nd). A flat roof has them close together. Dark
+// flat roofs return few pulses, so a tenth of the cells hit is enough.
+function simplify(pts, tol) {
+  if (pts.length < 5) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop();
+    const [ax, az] = pts[a], [bx, bz] = pts[b], L = Math.hypot(bx - ax, bz - az) || 1e-9;
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((bx - ax) * (az - pts[i][1]) - (ax - pts[i][0]) * (bz - az)) / L;
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  const out = pts.filter((_, i) => keep[i]);
+  return out.length >= 3 ? out : pts;
+}
+{
+  const n = buildings.length, counts = new Uint16Array(n), coords = [];
+  for (let i = 0; i < n; i++) {
+    const row = houses[i], cx = row[0], cz = row[1];
+    let pts = buildings[i].pts;
+    if (pts.length > 3) { const [fx, fz] = pts[0], [lx, lz] = pts[pts.length - 1]; if (fx === lx && fz === lz) pts = pts.slice(0, -1); }
+    pts = simplify([...pts, pts[0]], 0.25).slice(0, -1);
+    counts[i] = pts.length;
+    for (const [x, z] of pts) coords.push(Math.round((x - cx) * 10), Math.round((z - cz) * 10));
+  }
+  const buf = Buffer.alloc(4 + n * 2 + coords.length * 2);
+  buf.writeUInt32LE(n, 0);
+  Buffer.from(counts.buffer).copy(buf, 4);
+  Buffer.from(Int16Array.from(coords).buffer).copy(buf, 4 + n * 2);
+  fs.writeFileSync(path.join(OUT, 'buildings.bin.gz'), zlib.gzipSync(buf, { level: 9 }));
+  map.footprints = { file: 'buildings.bin.gz', count: n, layout: 'Uint32 n, Uint16 points[n], Int16 x,z dm from (cx, cz) per point' };
+
+  // roofs from the point cloud
+  const LPCG = path.join(SRC, 'lpc', 'grid.bin');
+  let roofs = 0;
+  map.buildingFields.push('eave', 'ridge');
+  for (const row of houses) row.push(0, 0);
+  if (map.detail && fs.existsSync(LPCG)) {
+    const D = map.detail, N = D.nx, NZ = D.nz;
+    const L = fs.readFileSync(LPCG);
+    const top = new Uint16Array(L.buffer.slice(L.byteOffset, L.byteOffset + N * NZ * 2));
+    const vals = [];
+    for (let i = 0; i < n; i++) {
+      const row = houses[i], pts = buildings[i].pts;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      if (x0 < D.x0 || z0 < D.z0 || x1 >= D.x0 + N || z1 >= D.z0 + NZ) continue;
+      vals.length = 0;
+      let cells = 0;
+      for (let z = Math.floor(z0) + 0.5; z < z1; z++) for (let x = Math.floor(x0) + 0.5; x < x1; x++) {
+        if (!insidePoly(x, z, pts)) continue;
+        cells++;
+        const t = top[Math.floor(z - D.z0) * N + Math.floor(x - D.x0)];
+        if (t >= 200) vals.push(t / 100);
+      }
+      if (cells < 6 || vals.length < Math.max(5, cells * 0.1)) continue;
+      vals.sort((a, b) => a - b);
+      const eave = vals[Math.floor(vals.length * 0.1)], mid = vals[vals.length >> 1];
+      const ridge = Math.max(eave, Math.min(vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.92))], 2 * mid - eave));
+      row[row.length - 2] = r1(eave);
+      row[row.length - 1] = r1(ridge);
+      roofs++;
+    }
+  }
+  console.log(`building outlines: ${coords.length / 2} points, buildings.bin.gz ${(fs.statSync(path.join(OUT, 'buildings.bin.gz')).size / 1e6).toFixed(2)} MB; roofs from the lidar: ${roofs}`);
+}
+// ---- paved ground from the aerial imagery (tools/map/import_naip.mjs) -----------------------
+// Driveways, parking lots, sidewalks, pads: OSM maps few of them, so they come from
+// the NAIP photos (August 2022, public domain). A sample is paved when it's grey (not
+// sand, not a pool), not dark (shadow), and plants don't light it up in the near
+// infrared. Buildings and the roads the game draws itself are taken out, specks and
+// gaps are cleaned up, and patches under 10 m² dropped. Written as pave.u8.gz: how
+// much of each 1 m cell is paved (0..255), over the lidar core. The terrain shader
+// reads it as a texture, so edges come out smooth, not stair-stepped.
+// Each house also gets its driveway's mouth on the street (fields dx, dz; 0 = none
+// found): where the paving that runs in from the curb toward it is.
+{
+  const NJ = path.join(SRC, 'naip', 'core.json');
+  map.buildingFields.push('dx', 'dz');
+  for (const row of houses) row.push(0, 0);
+  if (map.detail && fs.existsSync(NJ)) {
+    const J = JSON.parse(fs.readFileSync(NJ, 'utf8'));
+    const img = fs.readFileSync(path.join(SRC, 'naip', 'core.bin'));
+    const W = J.nx, S = J.cell, n = W * W;
+    const pav = new Uint8Array(n);
+    for (let k = 0, o = 0; k < n; k++, o += 4) {
+      const R = img[o], G = img[o + 1], B = img[o + 2], NI = img[o + 3];
+      const bright = (R + G + B) / 3, sat = Math.max(R, G, B) - Math.min(R, G, B);
+      const ndvi = (NI - R) / (NI + R + 1);
+      pav[k] = ndvi < 0.06 && bright > 58 && sat < 42 && B < R + 20 ? 1 : 0;
+    }
+    // what isn't driveway or lot: buildings, and the roads drawn as roads
+    const cut = new Uint8Array(n);
+    const g = { x0: J.x0, z0: J.z0, nx: W, nz: W };
+    const fillHalf = (ring) => {
+      let minZ = Infinity, maxZ = -Infinity;
+      for (const [, z] of ring) { minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+      const j0 = Math.max(0, Math.floor((minZ - g.z0) / S)), j1 = Math.min(W - 1, Math.ceil((maxZ - g.z0) / S));
+      const xs = [];
+      for (let j = j0; j <= j1; j++) {
+        const z = g.z0 + (j + 0.5) * S;
+        xs.length = 0;
+        for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+          const [ax, az] = ring[k], [bx, bz] = ring[i];
+          if ((az > z) !== (bz > z)) xs.push(ax + (z - az) / (bz - az) * (bx - ax));
+        }
+        xs.sort((p, q) => p - q);
+        for (let p = 0; p + 1 < xs.length; p += 2) {
+          const i0 = Math.max(0, Math.ceil((xs[p] - g.x0) / S - 0.5) - 1), i1 = Math.min(W - 1, Math.floor((xs[p + 1] - g.x0) / S - 0.5) + 1);
+          for (let i = i0; i <= i1; i++) cut[j * W + i] = 1;
+        }
+      }
+    };
+    for (const b of buildings) if (b.pts.length >= 3) fillHalf(b.pts);
+    const markRoad = (r, extra) => {
+      const hw = r.w / 2 + extra;
+      for (let k = 1; k < r.pts.length; k++) {
+        const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k], L = Math.hypot(bx - ax, bz - az) || 1;
+        const nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (let t = 0; t <= L; t += S * 0.7) for (let o = -hw; o <= hw; o += S * 0.7) {
+          const i = Math.floor((ax + (bx - ax) * t / L + nx * o - g.x0) / S), j = Math.floor((az + (bz - az) * t / L + nz * o - g.z0) / S);
+          if (i >= 0 && j >= 0 && i < W && j < W) cut[j * W + i] = 1;
+        }
+      }
+    };
+    for (const r of roads) if (['street', 'main', 'highway', 'ramp'].includes(r.kind)) markRoad(r, 0.3);
+    for (let k = 0; k < n; k++) if (cut[k]) pav[k] = 0;
+    // clean up: open (drops specks and thin lines), then close (fills cracks and cars)
+    const tmp = new Uint8Array(n);
+    const morph = (src, dst, dilate) => {
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        let v = dilate ? 0 : 1;
+        for (let b = -1; b <= 1 && v === (dilate ? 0 : 1); b++) for (let a = -1; a <= 1; a++) {
+          const jj = j + b, ii = i + a;
+          const s2 = jj < 0 || ii < 0 || jj >= W || ii >= W ? 0 : src[jj * W + ii];
+          if (dilate ? s2 : !s2) { v = dilate ? 1 : 0; break; }
+        }
+        dst[j * W + i] = v;
+      }
+    };
+    morph(pav, tmp, false); morph(tmp, pav, true);
+    morph(pav, tmp, true); morph(tmp, pav, false);
+    for (let k = 0; k < n; k++) if (cut[k]) pav[k] = 0;
+    // drop patches under 10 m²
+    const seen = new Uint8Array(n), stack = new Int32Array(n), comp = [];
+    let kept = 0;
+    for (let k0 = 0; k0 < n; k0++) {
+      if (!pav[k0] || seen[k0]) continue;
+      let sp = 0; stack[sp++] = k0; seen[k0] = 1; comp.length = 0;
+      while (sp) {
+        const k = stack[--sp]; comp.push(k);
+        const i = k % W, j = (k - i) / W;
+        if (i > 0 && pav[k - 1] && !seen[k - 1]) { seen[k - 1] = 1; stack[sp++] = k - 1; }
+        if (i < W - 1 && pav[k + 1] && !seen[k + 1]) { seen[k + 1] = 1; stack[sp++] = k + 1; }
+        if (j > 0 && pav[k - W] && !seen[k - W]) { seen[k - W] = 1; stack[sp++] = k - W; }
+        if (j < W - 1 && pav[k + W] && !seen[k + W]) { seen[k + W] = 1; stack[sp++] = k + W; }
+      }
+      if (comp.length * S * S < 10) for (const k of comp) pav[k] = 0;
+      else kept += comp.length;
+    }
+    // 1 m coverage for the game
+    const M = W / 2, cov = new Uint8Array(M * M);
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+      const k = j * 2 * W + i * 2;
+      cov[j * M + i] = Math.round((pav[k] + pav[k + 1] + pav[k + W] + pav[k + W + 1]) / 4 * 255);
+    }
+    fs.writeFileSync(path.join(OUT, 'pave.u8.gz'), zlib.gzipSync(Buffer.from(cov.buffer), { level: 9 }));
+    map.pave = { file: 'pave.u8.gz', x0: J.x0, z0: J.z0, nx: M, nz: M, cell: 1, units: 'paved share of the cell, 0..255',
+      source: 'USDA NAIP 2022 (public domain); classified by import.mjs' };
+
+    // driveway mouths
+    const paved = (x, z) => { const i = Math.floor((x - g.x0) / S), j = Math.floor((z - g.z0) / S); return i >= 0 && j >= 0 && i < W && j < W && pav[j * W + i] === 1; };
+    let found = 0, tried = 0;
+    const F = map.buildingFields, iUse = F.indexOf('use'), iArea = F.indexOf('area');
+    for (let bi = 0; bi < houses.length; bi++) {
+      const row = houses[bi], cx = row[0], cz = row[1], area = row[iArea], use = row[iUse];
+      if (area < 45 || area > 420 || (use && !['house', 'residential', 'detached'].includes(use))) continue;
+      if (Math.abs(cx) > 2000 || Math.abs(cz) > 2000) continue;
+      const near = nearestRoad(cx, cz, ['street', 'main']);
+      if (!near || near.d > 60) continue;
+      tried++;
+      // the street's direction at that point, and which side the house is on
+      const r = near.road;
+      let tx = 1, tz = 0, best = Infinity;
+      for (let k = 1; k < r.pts.length; k++) {
+        const [ax, az] = r.pts[k - 1], [bx, bz] = r.pts[k], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+        const t = Math.max(0, Math.min(1, ((near.x - ax) * dx + (near.z - az) * dz) / (L * L)));
+        const d = Math.hypot(ax + dx * t - near.x, az + dz * t - near.z);
+        if (d < best) { best = d; tx = dx / L; tz = dz / L; }
+      }
+      let nx = -tz, nz = tx;
+      if ((cx - near.x) * nx + (cz - near.z) * nz < 0) { nx = -nx; nz = -nz; }
+      const curb = r.w / 2 + 0.9;
+      // along the curb, ±22 m: where does paving run in at least 5 m toward the house?
+      const run = [];
+      for (let s2 = -22; s2 <= 22; s2 += 0.5) {
+        const px = near.x + tx * s2 + nx * curb, pz = near.z + tz * s2 + nz * curb;
+        let deep = 0;
+        for (let d = 0; d <= 5; d += 0.5) if (paved(px + nx * d, pz + nz * d)) deep++;
+        run.push(deep >= 9);
+      }
+      let bestRun = null;
+      for (let a2 = 0; a2 < run.length;) {
+        if (!run[a2]) { a2++; continue; }
+        let b2 = a2; while (b2 + 1 < run.length && run[b2 + 1]) b2++;
+        const w = (b2 - a2 + 1) * 0.5, mid = -22 + (a2 + b2) / 2 * 0.5;
+        if (w >= 2.5 && w <= 12 && (!bestRun || Math.abs(mid) < Math.abs(bestRun.mid))) bestRun = { mid, w };
+        a2 = b2 + 1;
+      }
+      if (!bestRun) continue;
+      row[row.length - 2] = r1(near.x + tx * bestRun.mid + nx * curb);
+      row[row.length - 1] = r1(near.z + tz * bestRun.mid + nz * curb);
+      found++;
+    }
+    console.log(`paved: ${(kept * S * S / 1e6).toFixed(2)} km² in the core; pave.u8.gz ${(fs.statSync(path.join(OUT, 'pave.u8.gz')).size / 1e6).toFixed(2)} MB; driveways found for ${found} of ${tried} houses`);
+  }
 }
 fs.writeFileSync(path.join(OUT, 'map.json'), JSON.stringify(map));
 

@@ -1,11 +1,32 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, late (lighting and snow, photoreal pass part 1).*
+*Last updated 2026-12-06, later (building outlines, lidar roofs, NAIP driveways).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
+
+## Latest (2026-12-06, later): real building outlines, lidar roofs, driveways from aerial photos
+The owner OK'd the lighting ("looks good, move on"), and the big upgrade started:
+- Buildings stand on their real outlines. This fixed the schools in the road.
+- Roof heights come from the lidar.
+- Driveways, lots and pads come from NAIP 2022 imagery.
+- Mailboxes and bins sit at the real driveway mouths.
+- Non-residential buildings are dark at night (owner).
+
+CITY.md "Real outlines, roofs and driveways" has the details. Checked on Ultra and
+Chromebook; no console errors.
+
+**Next in the upgrade:**
+- Real house models; for now houses are still the generated box house, sized from
+  the outline's rectangle.
+- Pitched roofs on L-shaped outlines.
+- Doors and entrances on the big buildings.
+- Gas stations: canopy and pumps.
+- Fences, guardrails, power lines and street lamps from OSM.
+- Driveways under trees, from the lidar's ground returns.
+- The Street View survey per street.
 
 ## Latest (2026-12-06, late): lighting and snow, photoreal pass part 1
 The owner picked "Lighting and snow" (ENGINE.md §8). Done, and checked on Ultra and Chromebook
