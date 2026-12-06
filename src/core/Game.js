@@ -16,6 +16,7 @@ import { Director } from '../story/Director.js';
 import { Wilderness } from '../story/Wilderness.js';
 import { HUD } from '../ui/HUD.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
+import { DevMode } from '../ui/DevMode.js';
 
 const ALL = ['title', 'playing', 'paused', 'cutscene'];
 const AUTOSAVE_SECONDS = 60;
@@ -64,7 +65,9 @@ export class Game {
     this.wilderness = new Wilderness(this);
     this.hud = new HUD(this);
     this.debug = new DebugOverlay(this);
+    this.devMode = new DevMode(this);       // F8 + code: flight, time, weather, map (ui/DevMode.js)
 
+    this.addSystem(this.devMode, 5, ALL);
     this.addSystem(this.player, 10, ['playing']);
     this.addSystem(this.tools, 20, ['playing']);
     this.addSystem(this.entities, 30, ['title', 'playing', 'cutscene']);
@@ -84,7 +87,7 @@ export class Game {
       if (this.state === 'playing' && !this.input.locked && !e.target.closest?.('.interactive, button')) this.input.lock();
     });
     this.input.onLockChange((locked) => {
-      if (!locked && this.state === 'playing' && !this.tapeBusy) this.pause();
+      if (!locked && this.state === 'playing' && !this.tapeBusy && !this.devHoldLock) this.pause();
     });
     // Save after the next step has been entered (advance() is synchronous).
     this.bus.on('quest:step', () => queueMicrotask(() => this.saveGame()));

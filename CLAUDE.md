@@ -6,6 +6,7 @@ First-person episodic story horror game for the browser. three.js r170 (vendored
 ## Run it
 - `node serve.mjs 5180`, then open http://localhost:5180 (`?dev` adds dev-only overlay lines).
 - In the browser console, `window.wren` is the Game. F3 toggles the performance overlay.
+  Dev mode: F8, type `tay_pup` (fly, time, weather, teleport, map; `ui/DevMode.js`).
 - `node --check <file>` is the quick syntax check; there's no test suite yet.
 
 ## Where things are

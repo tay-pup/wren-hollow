@@ -14,6 +14,8 @@ export class Player {
     this.position = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
     this.yaw = 0;
+    this.fly = false;        // dev mode flight
+    this.flySpeed = 12;
     this.pitch = 0;
     this.onGround = true;
     this.crouching = false;
@@ -64,6 +66,8 @@ export class Player {
       this.pitch -= input.mouseDY * k * (s.get('invertY') ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.45, 1.45);
     }
+
+    if (this.fly) { this.flyUpdate(dt); return; }
 
     const ix = this.frozen ? 0 : input.axis('left', 'right');
     const iz = this.frozen ? 0 : input.axis('back', 'forward');
@@ -136,6 +140,35 @@ export class Player {
       e.interact.onInteract(g, e);
       g.bus.emit('interact', { id: e.id, entity: e });
     }
+  }
+
+  // Dev mode flight (ui/DevMode.js): no gravity, no colliders, along the view.
+  // Space rises, crouch sinks, sprint is x4, the mouse wheel sets the speed.
+  flyUpdate(dt) {
+    if (this.frozen) { this.velocity.set(0, 0, 0); this.syncCamera(dt); return; }
+    const input = this.game.input;
+    if (input.wheel) this.flySpeed = clamp(this.flySpeed * (input.wheel < 0 ? 1.25 : 0.8), 2, 400);
+    const ix = input.axis('left', 'right'), iz = input.axis('back', 'forward');
+    const iy = (input.down('jump') ? 1 : 0) - (input.down('crouch') ? 1 : 0);
+    const cp = Math.cos(this.pitch);
+    _fwd.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+    _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    _wish.set(0, 0, 0).addScaledVector(_fwd, iz).addScaledVector(_right, ix);
+    _wish.y += iy;
+    if (_wish.lengthSq() > 1) _wish.normalize();
+    _wish.multiplyScalar(this.flySpeed * (input.down('sprint') ? 4 : 1));
+    this.velocity.x = damp(this.velocity.x, _wish.x, 6, dt);
+    this.velocity.y = damp(this.velocity.y, _wish.y, 6, dt);
+    this.velocity.z = damp(this.velocity.z, _wish.z, 6, dt);
+    this.position.addScaledVector(this.velocity, dt);
+    const ground = this.game.world.heightAt(this.position.x, this.position.z);
+    if (this.position.y < ground) this.position.y = ground;      // never under the ground
+    this.onGround = false;
+    this.bobAmount = 0;
+    this.eye = EYE;
+    this.noise = 0;
+    this.syncCamera(dt);
+    this.focus = null;
   }
 
   groundSurface(ground) {

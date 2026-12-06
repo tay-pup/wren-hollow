@@ -46,7 +46,7 @@ export class ToolBelt {
   update(dt) {
     const input = this.game.input;
     for (let i = 0; i < 4; i++) if (input.pressed('tool' + (i + 1)) && this.slots[i]) this.equip(this.slots[i]);
-    if (input.wheel && this.slots.length > 1) {
+    if (input.wheel && this.slots.length > 1 && !this.game.player.fly) {   // (the wheel sets the dev-mode flight speed)
       const i = this.slots.indexOf(this.current?.id);
       this.equip(this.slots[(i + input.wheel + this.slots.length) % this.slots.length]);
     }

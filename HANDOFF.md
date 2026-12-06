@@ -19,6 +19,21 @@ updating it and pushing.** Local sessions: `git pull` first.
   the rest of the township's ground at 1 m (streamed), house heights/roofs/colours from
   the owner's photos. See CITY.md "Accuracy plan".
 
+- **Real trees in the core** (Meta/WRI 1 m canopy height, CC BY 4.0): 23,506 measured
+  crowns at real heights + seeded understory under the measured canopy. The real
+  lidar point cloud would be better; LASzip is downloaded but running it was held
+  for the owner's OK (CITY.md "Accuracy plan").
+- **Dev mode:** F8 then type `tay_pup` (remembered per browser; F8 toggles after).
+  V fly (wheel = speed), T time (night/dawn/day/dusk), G weather, H home, N next
+  place, M full map (wheel zoom, drag, click teleport, M/Esc close). Corner minimap
+  + street/coordinates line. Zones respect `atmosphere.override` while it's on.
+- **Owner's newest asks (in CITY.md "Accuracy plan"):** fences, guardrails, parking
+  lots, driveways, sidewalks, trails, road textures and lines, real light posts and
+  power lines, bins, mailboxes, house detail and colours, neighbourhoods; Street
+  View as look-only reference via a per-street survey file; animals = real animated
+  models. **Next:** OSM extras (lots, fences, power, lamps, paths) → big buildings as
+  real outlines → survey + build the home block from Street View.
+
 ## Earlier (2026-12-06, late): title v3 shot, snow fixed, city scope
 - **Title v3 shot:** long lens (40°) from the far sidewalk, the house fills the frame and
   sits right of the logo; the street runs between camera and house so passing cars wash it.

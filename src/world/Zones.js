@@ -45,6 +45,8 @@ export class Zones {
     }
     const atmo = this.game.renderer.atmosphere;
     const want = best ? best.atmosphere : this.game.world.defaultAtmosphere;
+    this.wanted = want;     // the place's own look (dev mode lays its time and weather over it)
+    if (atmo.override) return;
     if (want && atmo.targetId !== want && atmo.profiles.has(want)) atmo.set(want, best?.blend ?? 5);
   }
 }

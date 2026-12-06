@@ -169,3 +169,17 @@ body { color: var(--ink); font-family: var(--ui); -webkit-font-smoothing: antial
 /* The HUD waits while the opening tape plays (ui/TapeSequence.js). */
 .hud { transition: opacity 1.2s ease; }
 .hud.taping { opacity: 0; transition: none; }
+
+/* Dev mode (ui/DevMode.js, ui/MiniMap.js): only after F8 and the code. */
+.devpanel { position: absolute; right: 10px; top: 262px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: #ffe9a8; background: rgba(0,0,0,0.62); padding: 6px 9px; white-space: pre; display: none; pointer-events: none; z-index: 20; }
+.devpanel.on { display: block; }
+.devask { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); min-width: 120px; padding: 8px 14px; font: 16px ui-monospace, Consolas, monospace; letter-spacing: 0.2em; color: #ddd; background: rgba(0,0,0,0.7); border: 1px solid #444; text-align: center; display: none; z-index: 30; }
+.devask.on { display: block; }
+.minimap { position: absolute; right: 10px; top: 10px; width: 220px; height: 220px; border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 2px 10px #000; display: none; pointer-events: none; z-index: 20; }
+.minimap.on { display: block; }
+.minimap-info { position: absolute; right: 10px; top: 234px; max-width: 420px; font: 10px/1.4 ui-monospace, Consolas, monospace; color: #e6e2d6; background: rgba(0,0,0,0.6); padding: 3px 7px; display: none; pointer-events: none; z-index: 20; white-space: nowrap; }
+.minimap-info.on { display: block; }
+.bigmap { position: absolute; inset: 0; display: none; z-index: 25; background: #121214; cursor: crosshair; }
+.bigmap.on { display: block; }
+.bigmap canvas { display: block; width: 100%; height: 100%; }
+.bigmap-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 12px; font: 12px ui-monospace, Consolas, monospace; color: #eee; background: rgba(0,0,0,0.7); pointer-events: none; }

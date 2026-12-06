@@ -109,14 +109,44 @@ The owner's friends know every place in Fruitport, so placement has to be right:
 - **Houses and buildings:** placement and footprint size are real (OSM +
   Microsoft). Heights, roof shapes and colours come next, from the owner's photos
   and Street View as visual reference (never traced).
-- **Forest:** the NLCD is 30 m, too coarse to put trees where they really are.
-  Best source: the same 2016 lidar's point cloud (3DEP LPC, first returns minus
-  bare earth = a canopy height model): individual trees, their heights and the
-  real edges of every wood lot and yard tree line. Fallback: Meta's 1 m global
-  canopy height map (CC BY 4.0).
+- **Forest (done for the core, 2026-12-06):** Meta/WRI's 1 m canopy height map
+  (Tolan et al. 2024, CC BY 4.0; `tools/map/fetch_chm.mjs` reads only the rows it
+  needs from the 578 MB cloud GeoTIFF). `import.mjs` finds 23,506 crown peaks in the
+  core (position, height, crown radius; none on roads, buildings or water) →
+  `trees.bin.gz`, and the canopy at 2 m → `canopy.u8.gz`. The game plants each at
+  its real height (species mix from NLCD), fills the woods under the measured
+  canopy with smaller seeded trees (never taller than the canopy there; thinned
+  on small tiers) and paints the forest floor from it.
+  Better still: the 2016 lidar point cloud itself (36 LAZ tiles, ~400 MB, listed by
+  the TNM API for MI_16CountiesFEMA2015). Decoding LAZ needs LASzip
+  (`laszip64.exe` from the LAStools GitHub release, already in
+  `tools/map/source/lastools/`); running it was held for the owner's OK.
 - **Wildlife:** no data source places individual animals; they'll be placed by
   real habitat (deer in the woods and field edges, geese and ducks on the lake,
   owls in the ravines, crows in town), sounds from the libraries only.
+  **Owner: real animal models, fully animated (downloaded, rigged), never shapes
+  made in code.** Licenses in the model ledger; never NC.
+- **Everything on the ground (owner, 2026-12-06):** fences, guardrails, parking lots,
+  driveways (and what they're made of), sidewalks, trails, road surfaces, lane lines,
+  street lights, power lines, stop signs, mailboxes, trash and recycling bins,
+  sheds, hoops, flower beds, neighbourhoods. Sources, in order:
+  1. **OSM** (geometry): `amenity=parking` outlines, `barrier=fence|guard_rail|wall`,
+     `power=line|pole` (real pole spots), `highway=street_lamp|stop`, footways and
+     trails, `service=driveway`, `surface=*`, `lanes`, `place=neighbourhood`.
+  2. **Big buildings as their real outlines** (OSM polygons), not one rectangle:
+     the schools and churches are drawn as tilted boxes now.
+  3. **Street View and the owner's photos (look only, never traced):** a survey file
+     per street (`docs/world/survey/`), one row per house: siding and roof colour,
+     stories, garage side, porch, driveway material, fence, mailbox, bins, sheds,
+     yard things. The builder reads it; houses not surveyed yet stay seeded.
+     First: the home block. Street View (Jul 2024) of the house on 5th Ave at West
+     Beech: blue-grey two-storey, attached garage on the left, long seamed-concrete
+     driveway, split-rail fence along the right yard, two post mailboxes at the road,
+     blue bins at the garage, flower-bed island, small shed left of the drive,
+     basketball hoop; 5th Ave is narrow asphalt, no sidewalk on that side, stop sign
+     and yellow guardrail at West Beech.
+- **Dev mode** (`ui/DevMode.js`, `ui/MiniMap.js`) is for checking all of this: F8,
+  type tay_pup; V fly, T time, G weather, H home, N places, M the full map.
 
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
