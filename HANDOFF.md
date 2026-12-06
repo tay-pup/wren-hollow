@@ -34,6 +34,15 @@ updating it and pushing.** Local sessions: `git pull` first.
   OSM/Microsoft polygons), and hundreds of driveways, trash cans and mailboxes are
   wrongly placed (they're seeded per house: use OSM `service=driveway` and the
   Street View survey instead).
+- **Owner: "the heights still aren't right, ravines and deeper parts missing; I want
+  Street View level detail."** Checked 2026-12-06: the game's heights match the lidar
+  (the ravine SE of home: 0 → −5.7 → 0 m, same as USGS), but the snow ground has no
+  slope shading, so relief is invisible, worst at night. To do with the upgrade:
+  terrain shading that shows the ground's shape (slope and hollow darkening, snow
+  that thins on steep banks, exposed earth and leaf litter in ravines, a detail
+  texture), houses and buildings set on the real ground instead of levelled pads,
+  real building heights (OSM tags, the lidar roof heights: first returns over each
+  footprint), and the 1 m lidar beyond the 4 km core (streamed) for the play area's edges.
 - **Fix queue (owner):** the dev map's tiles load oddly and zooming out looks wrong
   (partly fixed: coarse tiles stand in while fine ones load, faster loading with the
   map open; still to do:
