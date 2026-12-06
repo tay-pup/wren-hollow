@@ -83,7 +83,7 @@ export class Game {
       if (this.state === 'playing' && !this.input.locked && !e.target.closest?.('.interactive, button')) this.input.lock();
     });
     this.input.onLockChange((locked) => {
-      if (!locked && this.state === 'playing') this.pause();
+      if (!locked && this.state === 'playing' && !this.tapeBusy) this.pause();
     });
     // Save after the next step has been entered (advance() is synchronous).
     this.bus.on('quest:step', () => queueMicrotask(() => this.saveGame()));
@@ -112,7 +112,8 @@ export class Game {
     this.lastNow = now;
     this.realDt = dt;
 
-    if (this.state === 'playing' && this.input.pressed('pause')) this.pause();
+    // (not while the opening tape plays: Esc skips the tape there, ui/TapeSequence.js)
+    if (this.state === 'playing' && this.input.pressed('pause') && !this.tapeBusy) this.pause();
 
     const gdt = this.state === 'paused' ? 0 : dt * this.timeScale;
     this.time += gdt;

@@ -658,6 +658,100 @@ def c_reach(t, f):
     neck_head(gaze_pitch=10, tilt=12 + pn(t, 192, 3, 4), neck_fwd=0.85)
     face(jaw=2 + 4 * out)
 
+# ---- the kills ---------------------------------------------------------------------
+# Played in first person: the game puts the creature's root VICTIM_D in front of
+# the player, facing them, and drives the camera along the same paths as below
+# (story/Kills.js mirrors VICTIM_EYE, the lift and the fall). The victim faces +Y.
+VICTIM_D = 0.95
+VICTIM_EYE = Vector((0, -VICTIM_D, 1.64))
+
+def bite_eye(t):
+    """the victim's eye in the bite: lifted by the throat, up and in"""
+    return VICTIM_EYE + Vector((0, 0.30, 0.32)) * smooth(0.1, 0.32, t)
+
+def pin_fall(t):
+    """0..1: the victim going over backwards in the pin"""
+    return smooth(0.03, 0.18, t)
+
+PIN_HEAD = Vector((0, -2.3, 0.2))      # the victim's eye, lying on its back
+PIN_CHEST = Vector((0, -1.98, 0.3))
+PIN_GUT = Vector((0, -1.64, 0.24))
+
+# The bite: one hand closes round your throat and lifts you to its face; the
+# stitches go and the face opens in three; the head comes in and the jaw shuts.
+# The game cuts to black as the jaw closes (t = 0.74); the sound carries the rest.
+@clip('kill_bite', 96, loop=False, tags=['kill'])
+def c_kill_bite(t, f):
+    grab = smooth(0.0, 0.1, t)
+    lift = smooth(0.1, 0.32, t)
+    tear = smooth(0.36, 0.6, t)
+    bite = smooth(0.62, 0.74, t)
+    eye = bite_eye(t)
+    place_pelvis((0, 0.1 - 0.18 * bite, 1.0 + 0.16 * lift - 0.08 * bite))
+    spine_pose(42 - 24 * lift + 30 * bite, curl=10 + 8 * bite)
+    for s, sx in (('R', -1), ('L', 1)):
+        leg(s, Vector((sx * 0.22, 0.05 + 0.1 * (s == 'R'), ANKLE_Z)), foot_dir=(0.06 * sx, -1, -0.04))
+    throat = eye + Vector((0, 0.03, -0.17))
+    w = Vector((-0.3, -0.35, 1.1)).lerp(throat + Vector((0, 0.11, 0.02)), grab)
+    arm('R', w, pole=(-1, 0.4, -0.6), hand_dir=(0, -1, -0.1))
+    for k in range(4):                                         # the grip
+        turn(f'palm{k}R', 'Z', (k - 1.5) * 7)
+        for n in range(4):
+            turn(f'f{k}_{n}R', 'X', -(10 + 55 * grab + 8 * pulse(t, 0.4 + 0.1 * k, 0.03)) * (0.7 + 0.15 * n))
+    for n in range(3):
+        turn(f't_{n}R', 'X', -(10 + 35 * grab))
+    # the other hand comes up open and takes the side of your head for the bite
+    wl = Vector((0.45, -0.3, 1.05)).lerp(eye + Vector((0.3, 0.12, 0.05)), lift).lerp(eye + Vector((0.16, 0.05, 0.03)), bite)
+    arm('L', wl, pole=(1, 0.3, -0.5), hand_dir=(-0.6, -0.6, 0.2))
+    claws('L', smooth(0.15, 0.35, t), bite * 0.7, t, 201)
+    neck_head(gaze_pitch=-8 + 28 * tear * (1 - bite) - 12 * bite, neck_fwd=0.6 + 0.4 * bite,
+              tilt=12 * tear * (1 - bite) + 4 * math.sin(f * 2.3) * tear)
+    shut = smooth(0.71, 0.75, t)
+    face(jaw=(55 * tear + 15 * smooth(0.62, 0.7, t)) * (1 - shut), flaps=(55 * tear + 10 * bite),
+         scream=tear * (1 - bite), eyes=1 + 0.3 * tear, tongue=10 * tear)
+
+# The pin: it slams into you and you go over backwards; it climbs over you,
+# one hand flat on your chest, and the other rakes into your stomach, three
+# times, the face opening above you; then the head comes down at you.
+@clip('kill_pin', 120, loop=False, tags=['kill'])
+def c_kill_pin(t, f):
+    hit = smooth(0.0, 0.12, t)
+    over = smooth(0.12, 0.34, t)
+    down = smooth(0.84, 0.97, t)
+    fall = pin_fall(t)
+    rake = 0.0
+    for c0 in (0.44, 0.58, 0.72):
+        rake = max(rake, smooth(c0 - 0.05, c0, t) * (1 - smooth(c0 + 0.02, c0 + 0.08, t)))
+    pel = Vector((0, 0.05, 1.0)).lerp(Vector((0, -0.7, 0.95)), hit).lerp(Vector((0, -1.42, 0.9)), over)
+    pel.z -= 0.12 * down + 0.04 * rake
+    place_pelvis(pel)
+    spine_pose(40 + 10 * hit + 22 * over + 12 * down, curl=14 + 10 * over, roll=6 * rake)
+    for s, sx, lag in (('R', -1, 0.0), ('L', 1, 0.06)):
+        a = smooth(0.02 + lag, 0.12 + lag, t)                  # the lunge step
+        b = smooth(0.14 + lag, 0.3 + lag, t)                   # stepping up over you
+        p = Vector((sx * 0.22, 0.1, ANKLE_Z)).lerp(Vector((sx * 0.28, -0.55, ANKLE_Z)), a)
+        p = p.lerp(Vector((sx * 0.44, -0.95, ANKLE_Z)), b)
+        p.z += 0.16 * math.sin(math.pi * a) + 0.2 * math.sin(math.pi * b)
+        leg(s, p, pole=(sx * (0.9 + 0.8 * b), -1 + 0.6 * b, 0.1), foot_dir=(0.16 * sx, -1, -0.04))  # knees wide: the raking arm goes between
+    standing_chest = Vector((0, -VICTIM_D + 0.12, 1.3))
+    chest = standing_chest.lerp(PIN_CHEST, fall)
+    # left hand: shoves you, then pins you flat by the chest
+    wl = Vector((0.3, -0.35, 1.0)).lerp(chest + Vector((0.14, 0.12, 0.12)), hit)
+    arm('L', wl, pole=(1, 0.5, -0.2), hand_dir=(-0.1, -0.5 - 0.5 * over, -0.3 - 0.7 * over))
+    claws('L', 0.6, 0.55 * over, t, 211)
+    # right hand: shoves, rears up, then rakes into your stomach
+    up_ = Vector((-0.28, -1.8, 1.2))                         # wound up over your stomach, clear of its knee
+    gut = PIN_GUT + Vector((-0.05, 0.0, 0.1))
+    wr = Vector((-0.3, -0.35, 1.0)).lerp(chest + Vector((-0.14, 0.12, 0.12)), hit * (1 - over))
+    wr = wr.lerp(up_.lerp(gut, rake), over)
+    arm('R', wr, pole=(-1, 0.4, -0.2), hand_dir=(-0.05, -0.6, 0.4 - 1.4 * rake))
+    claws('R', 1.0, rake, t, 212)
+    tear = smooth(0.4, 0.62, t)
+    neck_head(gaze_pitch=-18 - 45 * over - 12 * down, neck_fwd=0.7 + 0.3 * down,
+              tilt=8 * math.sin(f * 1.7) * over + 10 * rake)
+    face(jaw=(45 * tear + 15 * rake) * (1 - 0.6 * down), flaps=50 * tear, scream=smooth(0.45, 0.55, t) * (1 - down),
+         eyes=1.3, tongue=8 * tear)
+
 # ---- write the actions ------------------------------------------------------------
 def make(name, spec):
     fn, n, loop = spec['fn'], spec['frames'], spec['loop']
@@ -686,6 +780,9 @@ def make(name, spec):
 
 if __name__ == '__main__':
     meta = {}
+    jpath = os.path.join(HERE, "out", "clips.json")
+    if ONLY and os.path.exists(jpath):
+        meta = json.load(open(jpath))     # --only: keep the clips not remade
     for name, spec in CLIPS.items():
         if ONLY and name not in ONLY:
             continue
@@ -693,7 +790,7 @@ if __name__ == '__main__':
         meta[name] = dict(frames=spec['frames'], seconds=spec['frames'] / FPS_A, loop=spec['loop'],
                           speed=round(spec['speed'], 3), root_motion=spec['root_motion'], tags=spec['tags'])
     rest()
-    with open(os.path.join(HERE, 'out', 'clips.json'), 'w') as fh:
+    with open(jpath, 'w') as fh:
         json.dump(meta, fh, indent=1)
     for m in cr.modifiers:
         m.show_viewport = True

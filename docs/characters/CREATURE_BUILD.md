@@ -118,3 +118,22 @@ jumpscare stingers (team-made with the soundtrack, or library hits until then).
 3. Rig, weights, the pose set. *(done: 109 bones, the three-flap tear)* 4. Textures and bakes. 5. Game import (GLB,
    material, LODs, every tier). 6. Animation clips and the behaviour hookup.
 7. Jumpscares. 8. Catches, kills, blood. 9. Sound (download batch for approval).
+
+## 8. Owner direction (2026-12-06)
+- **Fix first:** gaps on the arms and legs (sparse hair strips over pale skin
+  read as holes), wet flesh still showing on the outside of the right cheek flap
+  with the mouth shut, and his face and neck blowing out white in the flashlight
+  up close.
+- **Motion:** built from real reference (the owner can send gorilla and chimp
+  video; frames get pulled with ffmpeg; never committed). Clips must blend: gait
+  phases stay matched, plus start, stop and turn moves, a better run, **climbing**
+  (fences, porch rails) and vaulting.
+- **Interacting with the world:** knuckle and foot prints in the snow, claw
+  gouges on wood and doors, snow kicked up on contact, a library sound for every
+  contact.
+- **The human disguise:** he first appears as a hyper-real person who is only a
+  little wrong, built from a **3D scan of the owner** (SCAN_GUIDE.md; raw scans
+  in the gitignored `private/`). He transforms by tearing out of the body
+  entirely and leaves the corpse behind: bones, real body parts, heavy gore. The
+  person needs everything: face, eyebrows, facial hair, eyes, skin, hands, clothes
+  and accessories. This comes after ROADMAP ★★ items 1–3.

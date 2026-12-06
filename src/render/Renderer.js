@@ -125,6 +125,8 @@ export class Renderer {
       uVignette: { value: 0.35 }, uGrain: { value: s.get('grain') }, uCA: { value: 0.012 },
       uStyle: { value: STYLE_IDS[s.get('style')] ?? 0 }, uLevels: { value: 22 },
       uFade: { value: 0 }, uHurt: { value: 0 }, uDistort: { value: 0 },
+      uTape: { value: 0 }, uTrack: { value: 0 }, uBlue: { value: 0 }, uTapeBlack: { value: 0 },
+      tCard: { value: null }, uCard: { value: 0 },
     });
 
     this.atmosphere = new Atmosphere(this);

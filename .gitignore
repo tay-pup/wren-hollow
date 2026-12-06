@@ -25,3 +25,9 @@ tools/showcase/profile/
 # Creature build output (tools/creature/build.py)
 tools/creature/out/
 __pycache__/
+
+# The owner's personal scan photos and video: never committed
+private/
+
+# Raw map downloads (OpenStreetMap extract, USGS elevation): rebuilt by tools/map, not committed
+tools/map/source/

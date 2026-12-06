@@ -66,6 +66,16 @@ uniform float uLevels;
 uniform float uFade;
 uniform float uHurt;
 uniform float uDistort;
+// The tape (ui/TapeSequence.js): the episode opening plays as a VHS tape over
+// the live scene. uTape: how much tape look; uTrack: a tracking glitch burst;
+// uBlue: the VCR's blue screen; uTapeBlack: blank tape; tCard/uCard: the title
+// text, drawn into the picture so it gets the same tape damage as the scene.
+uniform float uTape;
+uniform float uTrack;
+uniform float uBlue;
+uniform float uTapeBlack;
+uniform sampler2D tCard;
+uniform float uCard;
 varying vec2 vUv;
 
 vec3 aces(vec3 x) {
@@ -87,11 +97,22 @@ void main() {
   bool vhs = uStyle > 1.5;
   bool retro = uStyle > 0.5 && uStyle < 1.5;
 
-  if (vhs) {
+  float tape = vhs ? 1.0 : uTape;
+  if (tape > 0.0) {
     float line = floor(uv.y * 240.0);
+    float tick = floor(uTime * 30.0);
     float bandPos = fract(uTime * 0.045);
     float band = exp(-pow((uv.y - (1.0 - bandPos)) * 28.0, 2.0));
-    uv.x += (hash12(vec2(line, floor(uTime * 24.0))) - 0.5) * 0.0018 + band * (vnoise(vec2(line * 0.3, uTime * 40.0)) - 0.5) * 0.03;
+    uv.x += ((hash12(vec2(line, floor(uTime * 24.0))) - 0.5) * 0.0018 + band * (vnoise(vec2(line * 0.3, uTime * 40.0)) - 0.5) * 0.03) * tape;
+    // head-switching noise: the bottom few lines tear sideways, like real tape
+    float hs = smoothstep(0.03, 0.0, uv.y);
+    uv.x += hs * (hash12(vec2(line, tick)) - 0.25) * 0.06 * tape;
+    if (uTrack > 0.0) {
+      // tracking: bands of the picture shear sideways and the frame rolls a little
+      float tb = vnoise(vec2(uv.y * 7.0 + uTime * 3.0, uTime * 11.0));
+      uv.x += smoothstep(0.5, 0.85, tb) * (hash12(vec2(line, tick)) - 0.3) * 0.09 * uTrack;
+      uv.y = fract(uv.y + (vnoise(vec2(uTime * 6.0, 1.3)) - 0.5) * 0.05 * uTrack * uTrack);
+    }
   }
   if (uDistort > 0.0) {
     uv += (vec2(vnoise(uv * 9.0 + uTime * 2.0), vnoise(uv * 9.0 - uTime * 2.3)) - 0.5) * 0.012 * uDistort;
@@ -99,7 +120,7 @@ void main() {
 
   vec2 dir = uv - 0.5;
   float r2 = dot(dir, dir);
-  vec2 caOff = dir * uCA * r2 + (vhs ? vec2(0.0022, 0.0) : vec2(0.0));
+  vec2 caOff = dir * uCA * r2 + vec2(0.0022 * tape + 0.004 * uTrack, 0.0);
   vec3 col;
   col.r = texture(tScene, uv + caOff).r;
   col.g = texture(tScene, uv).g;
@@ -121,11 +142,11 @@ void main() {
   float g = hash12(grainCoord + fract(uTime * 7.31) * 811.0) - 0.5;
   col += g * uGrain * 0.11 * (1.0 - col * 0.5);
 
-  if (vhs) {
+  if (tape > 0.0) {
     float l2 = dot(col, vec3(0.3, 0.59, 0.11));
-    col = mix(col, vec3(l2) * vec3(0.82, 1.0, 0.78), 0.4);
-    col *= 0.9 + 0.1 * sin(gl_FragCoord.y * 1.5708);
-    col += step(0.9993, hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 30.0))) * 0.4;
+    col = mix(col, vec3(l2) * vec3(0.82, 1.0, 0.78), 0.4 * tape);
+    col *= 1.0 - 0.1 * tape + 0.1 * tape * sin(gl_FragCoord.y * 1.5708);
+    col += step(0.9993, hash12(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 30.0))) * 0.4 * tape;
   }
   if (retro) {
     vec2 px = floor(uv * uSceneRes);
@@ -135,6 +156,22 @@ void main() {
   }
 
   col *= 1.0 - uFade;
+  if (uTape > 0.0) {
+    float tick = floor(uTime * 30.0);
+    // blank tape: black with a faint living noise, never a dead flat black
+    col = mix(col, vec3(hash12(floor(gl_FragCoord.xy / 2.0) + tick) * 0.035), uTapeBlack);
+    // the VCR's blue screen
+    col = mix(col, vec3(0.055, 0.11, 0.6) * (0.93 + 0.07 * sin(gl_FragCoord.y * 1.5708)), uBlue);
+    if (uCard > 0.0) {
+      // the text is on the tape: same shear, colour bleed and soft smear
+      vec2 cb = vec2(0.0016 + 0.004 * uTrack, 0.0);
+      vec3 card = vec3(texture(tCard, uv + cb).r, texture(tCard, uv).g, texture(tCard, uv - cb).b);
+      vec3 smear = (texture(tCard, uv - vec2(0.004, 0.0)).rgb + texture(tCard, uv - vec2(0.009, 0.0)).rgb) * 0.5;
+      col += (card * 0.95 + smear * 0.3) * uCard * (0.94 + 0.06 * sin(gl_FragCoord.y * 1.5708));
+    }
+    // white dropout streaks while the tracking is off
+    col += step(0.982, hash12(vec2(floor(gl_FragCoord.y / 2.0), tick))) * hash12(gl_FragCoord.xy + tick) * 0.7 * uTrack;
+  }
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;

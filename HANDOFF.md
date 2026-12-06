@@ -1,6 +1,6 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-05, home-PC session (creature in the game). Update this file at the end
+*Last updated 2026-12-06, home-PC session (sounds, title tape, new order). Update this file at the end
 of every session so the next one (on any device) picks up exactly here.*
 
 ## The owner works from three places
@@ -37,6 +37,31 @@ updating it and pushing.** Local sessions: `git pull` first.
   - **Showcase video tooling** (`tools/showcase/`, see Things to know).
 
 ## Do next, in this order
+**THE OWNER'S NEWEST ORDER (2026-12-06): ROADMAP.md, the ★★ section.** Title
+screen (waiting for the owner's reference clips) -> the Fruitport-map city ->
+real-life lighting -> C1 continues. Done this session:
+- **Sound library:** 55 cuts from 37 approved Pixabay sounds (kills, creature
+  voice and body, scare hits, presence drone loop). In manifest.json and
+  LICENSES.csv. Breathing/sniffing exist but CAST §5 says it never breathes, so
+  they're unused so far.
+- **Title transitions and the VHS opening** (see ROADMAP ★★ 1). Esc/click skips
+  the tape; Esc doesn't pause the game while the tape plays.
+- **Map data downloaded** (owner approved): `tools/map/source/fruitport_osm.json`
+  (Overpass extract of 43.112..43.210 N, 86.212..86.060 W) and `fruitport_dem.tif`
+  (USGS 3DEP, 1240x1090 float32, same box). Not committed; re-download with the
+  same box.
+- **Kill clips (WIP, not exported):** `kill_bite` passes check_clips;
+  `kill_pin` still clips (forearm R through thigh R mid-rake); the last fix
+  (wind-up at (-0.28,-1.8,1.2)) is in clips.py but wasn't re-baked.
+- **Owner feedback to act on (C1):** gaps on the arms and legs, blood still
+  outside the mouth (right cheek flap), white blowout up close, clips don't blend,
+  weak run, no climbing yet, needs snow tracks, claw marks, particles, all sounds.
+  **New direction:** the creature first appears as a near-human (the owner's own
+  scanned likeness) and tears out of the body, leaving the corpse.
+- **Creature GLBs are not on GitHub:** the repo's LFS budget is used up. They're
+  only on the home PC (rebuild with the pipeline, ~50 min).
+- **Test rule:** mute the game in browser tests (suspend `wren.audio.ctx`).
+
 0. **THE OWNER'S NEW ORDER (2026-12-04): ROADMAP.md, the starred section.**
    C1 the creature (everything) -> C2 the people -> C3 camera, acting, world
    look -> then the game, with a new opening (wake in the house to a ringing

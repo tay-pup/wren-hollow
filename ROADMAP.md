@@ -117,6 +117,28 @@ fog culling). A photometric handheld flashlight. Quadtree terrain with a
 procedural mountain range. The woods take you (an out-of-bounds hunt with no
 UI).
 
+### ★★ The owner's newest order (2026-12-06) — this comes before the 2026-12-04 list below
+1. **The title screen, rebuilt** much closer to the owner's reference clips (the
+   owner is resending them; match their quality and feel, **not** their layout:
+   FEARS_TO_FATHOM.md §3). Transitions and the VHS opening are part of it.
+   *Done 2026-12-06:* menu pages fade with the camera glide; the opening plays as
+   a VHS tape through the game's own picture (`ui/TapeSequence.js`, post.js
+   `uTape`), and the duplicate in-game title card is gone.
+2. **A whole city on Fruitport Township's real map**, still named **Wren Hollow**:
+   OpenStreetMap roads and building outlines plus USGS terrain (raw data in
+   `tools/map/source/`, gitignored; credit "© OpenStreetMap contributors"). Real
+   roads, sidewalks, downtown stores and shops, a police station, a school, real
+   houses with working lights and doors you can open, people. No real business
+   names or logos. Every tier must still run it. Only 669 buildings are mapped
+   in OSM, so homes along the roads are filled in procedurally.
+3. **Lighting by real-life rules:** inverse-square falloff, occlusion (AO and
+   contact shadows), and how things read up close vs far (exposure adaptation;
+   no blown-out white up close, like the creature's face in the flashlight).
+4. **Then C1 continues** (CREATURE_BUILD.md §8): the reported bugs, motion from
+   real reference, environment interaction, and the **human disguise** built
+   from a 3D scan of the owner (docs/characters/SCAN_GUIDE.md), which it tears
+   out of, leaving the corpse.
+
 ### ★ The owner's order from here (2026-12-04) — this overrides the phase order below
 1. **C1, the creature: everything about it.** Model built as close to the
    owner's concept sheets as possible, materials, rig, animation, behaviour,

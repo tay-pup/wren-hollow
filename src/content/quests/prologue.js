@@ -134,7 +134,7 @@ export function register(game) {
   });
 
   game.bus.on('game:title', () => { resetPower(game); hum?.stop(1); hum = null; });
-  game.bus.on('game:new', () => game.quests.after(2.5, (g) => g.hud.chapter('Prologue', 'Make Dinner', 5)));
+  // The episode's title plays on the tape (ui/TapeSequence.js); no second card here.
 
   reg.register('quest', 'prologue', {
     title: 'Make Dinner',

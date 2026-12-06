@@ -4,13 +4,16 @@ import { EPISODES } from '../content/episodes.js';
 import { GeometryBuilder } from '../render/GeometryBuilder.js';
 import { buildCar } from '../world/builders/props.js';
 import { RNG } from '../core/rng.js';
+import { TapeSequence } from './TapeSequence.js';
 
 // Title screen v2 (2026-12-04).
 // A living shot of Alder Street in light snow: the Pike house with its porch
 // light on, trees and wires moving in the wind, and now and then a car going
 // by with its headlights sweeping the snow (and throwing moving shadows).
 // Every menu page has its own camera shot; the camera glides between them.
-// Starting an episode plays a VHS title-card sequence ("an account by…").
+// Starting an episode plays the opening as a VHS tape over the live scene
+// (ui/TapeSequence.js). Menu pages fade out and in while the camera glides,
+// so nothing on screen ever cuts.
 
 const GLIDE = 2.8;                 // seconds for a camera move between shots
 const _p = new THREE.Vector3();
@@ -30,9 +33,8 @@ export class TitleScreen {
     this.root = document.createElement('div');
     this.root.className = 'screen title-v2 hidden';
     game.uiRoot.append(this.root);
-    this.cards = document.createElement('div');
-    this.cards.className = 'vhs-cards';
-    game.uiRoot.append(this.cards);
+    this.tape = new TapeSequence(game);
+    this.swapTimer = null;
     game.addSystem({ update: (dt) => this.update(dt) }, 5, ['title']);
     game.bus.on('game:title', () => this.show());
     this.rng = new RNG(1219);
@@ -104,11 +106,12 @@ export class TitleScreen {
     const c = this.car, hz = this.game.world.landmarks.home.porch.z;
     c.dir = this.rng.chance(0.5) ? 1 : -1;
     c.x = c.dir > 0 ? 2.0 : -2.0;      // drive on the right
-    c.z = hz - c.dir * 150;
+    c.z = hz - c.dir * 240;          // far out in the fog, never in sight
     c.speed = this.rng.float(9, 13);
     c.active = true;
     c.mesh.visible = true;
-    for (const l of c.lights) { l.on = true; l.level = 1; l.pending = null; }
+    c.age = 0;
+    for (const l of c.lights) { l.on = true; l.level = 0; l.pending = null; }
   }
 
   stopCar() {
@@ -128,7 +131,10 @@ export class TitleScreen {
       return;
     }
     c.z += c.dir * c.speed * dt;
-    if (Math.abs(c.z - hz) > 160) { this.stopCar(); return; }
+    if (Math.abs(c.z - hz) > 250) { this.stopCar(); return; }
+    c.age += dt;
+    const lv = Math.min(1, c.age / 1.5);           // lamps fade up, they never pop on
+    for (const l of c.lights) if (l.level !== lv) { l.level = lv; this.game.lights.version++; }
     const y = w.heightAt(c.x, c.z);
     c.mesh.position.set(c.x, y + 0.05, c.z);
     c.mesh.rotation.y = c.dir > 0 ? 0 : Math.PI;
@@ -147,7 +153,8 @@ export class TitleScreen {
     this.busy = false;
     this.page = 'press';
     this.goTo('press', true);
-    this.root.classList.remove('hidden');
+    clearTimeout(this.swapTimer);
+    this.root.classList.remove('hidden', 'leaving');
     this.render();
     g.hud.fade(1, 0);
     g.hud.fade(0, 3);
@@ -160,13 +167,23 @@ export class TitleScreen {
   }
 
   hide() {
-    this.root.classList.add('hidden');
+    clearTimeout(this.swapTimer);
+    this.root.classList.add('leaving');
+    this.swapTimer = setTimeout(() => { this.root.classList.add('hidden'); this.root.classList.remove('leaving'); }, 600);
   }
 
+  // The camera starts its glide at once; the page fades out, swaps while it's
+  // invisible, and fades back in on the new shot.
   setPage(page) {
+    if (page === this.page) return;
     this.page = page;
     this.goTo(page);
-    this.render();
+    clearTimeout(this.swapTimer);
+    this.root.classList.add('leaving');
+    this.swapTimer = setTimeout(() => {
+      this.render();
+      this.root.classList.remove('leaving');
+    }, 380);
   }
 
   render() {
@@ -249,51 +266,8 @@ export class TitleScreen {
       setTimeout(() => { this.stopCar(); g.continueGame(); g.hud.fade(0, 2); }, 700);
       return;
     }
-    this.playCards(ep, () => {
-      this.stopCar();
-      g.hud.fade(1, 0);
-      g.newGame();
-      g.hud.fade(0, 3);
-    });
-  }
-
-  // VHS title cards: a blue PLAY screen, then white OSD text on black.
-  playCards(ep, done) {
-    const c = this.cards, el = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
-    const date = ep.cards || { date: '', year: '', time: '' };
-    const steps = [
-      { cls: 'vc-blue', html: '<span class="vc-osd vc-tl">PLAY ▶</span><span class="vc-osd vc-tr">SP</span><i class="vc-track"></i>', d: 1.7 },
-      { cls: 'vc-black', html: '', d: 0.5 },
-      { cls: 'vc-black', html: `<div class="vc-center"><div class="vc-line">WREN HOLLOW</div><div class="vc-line">EPISODE ${ep.number}</div></div>`, d: 2.4 },
-      { cls: 'vc-black', html: `<div class="vc-center"><div class="vc-line vc-big2">${ep.title.toUpperCase()}</div></div>`, d: 2.3 },
-      { cls: 'vc-black', html: `<div class="vc-center"><div class="vc-line vc-small">AN ACCOUNT BY</div><div class="vc-line">${ep.narrator.toUpperCase()}</div></div>`, d: 2.3 },
-      { cls: 'vc-black', html: `<div class="vc-center"><div class="vc-line vc-huge">${date.date}</div><div class="vc-line">${date.year} &nbsp; ${date.time}</div></div>`, d: 2.6 },
-    ];
-    c.replaceChildren();
-    c.classList.add('on');
-    let i = 0, timer = null, finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      window.removeEventListener('keydown', skip);
-      window.removeEventListener('pointerdown', skip);
-      done();
-      c.classList.add('out');
-      setTimeout(() => { c.classList.remove('on', 'out'); c.replaceChildren(); }, 1400);
-    };
-    const next = () => {
-      if (i >= steps.length) { finish(); return; }
-      const s = steps[i++];
-      c.replaceChildren(el('vc-card ' + s.cls, s.html));
-      timer = setTimeout(next, s.d * 1000);
-    };
-    const skip = () => finish();
-    setTimeout(() => {
-      window.addEventListener('keydown', skip);
-      window.addEventListener('pointerdown', skip);
-    }, 600);
-    next();
+    // The world is set up while the tape is blank, then the tape opens onto it.
+    this.tape.play(ep, () => { this.stopCar(); g.newGame(); });
   }
 
   // ---- per frame --------------------------------------------------------------
