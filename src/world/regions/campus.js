@@ -1,6 +1,9 @@
+import * as THREE from 'three';
 import { RNG } from '../../core/rng.js';
 import { SURF } from '../../render/GeometryBuilder.js';
 import { buildHighSchool, buildBusGarage, buildElementary, buildMiddleSchool } from '../builders/school.js';
+import { FRONT_PLAZA, LOOP_NORTH_WALK, FRONT_BEDS, SOUTH_LOT } from './campusTrace.js';
+import { ELEM_PITS, ELEM_GAGA, ELEM_PAD, ELEM_FENCE, ELEM_WALKS } from './campusTrace.js';
 import { FRONT_PAVE, FRONT_ISLANDS, FRONT_WALK, FRONT_AISLES, FRONT_LOT_NORTH, STADIUM, BACK_FENCE, ELEM_PLAY, HS_DOORS } from './campusTrace.js';
 import { buildCar } from '../builders/props.js';
 import {
@@ -123,8 +126,25 @@ export function buildCampus(world, ctx, campus) {
   const [w0, w1] = FRONT_WALK, wl = Math.hypot(w1[0] - w0[0], w1[1] - w0[1]);
   const offWalk = (x, z) => Math.abs(((x - w0[0]) * (w1[1] - w0[1]) - (z - w0[1]) * (w1[0] - w0[0])) / wl) > 2.6;
   const offIsland = (x, z) => FRONT_ISLANDS.every(([cx, cz, a, b]) => ((x - cx) / (a + 0.8)) ** 2 + ((z - cz) / (b + 0.8)) ** 2 > 1);
-  const inFront = (x, z) => z > FRONT_LOT_NORTH && inside(FRONT_PAVE, x, z) && offWalk(x, z) && offIsland(x, z);
-  const inLot = (x, z) => lots.some((p) => inside(p, x, z)) || inFront(x, z);
+  const inFront = (x, z) => z > FRONT_LOT_NORTH && inside(FRONT_PAVE, x, z) && !inside(FRONT_PLAZA, x, z) && offWalk(x, z) && offIsland(x, z);
+  // A raised flat slab on an outline (plaza, walk, bed): its top follows the ground at
+  // each corner, lift metres up, with a curb face on every edge.
+  const slab = (poly, color, lift, surf = SURF.concrete, curb = color) => {
+    const c = poly.map(([x, z]) => new THREE.Vector2(x, z));
+    if (THREE.ShapeUtils.area(c) < 0) c.reverse();
+    const b = cell(poly[0][0], poly[0][1]), Y = (p) => H(p.x, p.y) + lift;
+    b.paint(color, surf, 0);
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(c, [])) {
+      const A = c[i], B2 = c[j], C = c[k];
+      b.quadOut([A.x, Y(A), A.y], [B2.x, Y(B2), B2.y], [C.x, Y(C), C.y], [C.x, Y(C), C.y], [0, 1, 0]);
+    }
+    b.paint(curb, SURF.concrete, 0);
+    for (let i = 0; i < c.length; i++) {
+      const A = c[i], B2 = c[(i + 1) % c.length], ex = B2.x - A.x, ez = B2.y - A.y, l = Math.hypot(ex, ez) || 1;
+      b.quadOut([A.x, Y(A) - lift - 0.15, A.y], [B2.x, Y(B2) - lift - 0.15, B2.y], [B2.x, Y(B2), B2.y], [A.x, Y(A), A.y], [ez / l, 0, -ex / l]);
+    }
+  };
+  const inLot = (x, z) => lots.some((p) => inside(p, x, z)) || inFront(x, z) || (inside(SOUTH_LOT, x, z) && offIsland(x, z) && !(x < -278 && z > 7.5));   // (the west exit to Beech St)
 
   // ---- fences from the map
   for (const f of campus.fences) buildChainFence(cell(f.pts[0][0], f.pts[0][1]), f.pts, 1.8, ctx, H);
@@ -138,6 +158,54 @@ export function buildCampus(world, ctx, campus) {
     const y = H(p.x, p.z);
     if (p.kind === 'structure') buildPlayStructure(cell(p.x, p.z), p.x, y, p.z, p.rot, ctx, rng);
     else buildSwingSet(cell(p.x, p.z), p.x, y, p.z, Math.PI / 2, ctx);
+  }
+  // the wood-chip beds: a timber edge standing a hand's height out of the snow
+  for (const [cx, cz, ax, az] of ELEM_PITS) {
+    const pb = cell(cx, cz), N = 28;
+    for (let k = 0; k < N; k++) {
+      const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2, c = Math.cos((a0 + a1) / 2), s = Math.sin((a0 + a1) / 2);
+      const x0 = cx + Math.cos(a0) * ax, z0 = cz + Math.sin(a0) * az, x1 = cx + Math.cos(a1) * ax, z1 = cz + Math.sin(a1) * az;
+      const y0 = H(x0, z0), y1 = H(x1, z1);
+      pb.paint('#4e3d2c', SURF.plain, 0);
+      pb.quadOut([x0, y0 - 0.05, z0], [x1, y1 - 0.05, z1], [x1, y1 + 0.2, z1], [x0, y0 + 0.2, z0], [c, 0, s]);
+      pb.quadOut([x1 - c * 0.12, y1 - 0.05, z1 - s * 0.12], [x0 - c * 0.12, y0 - 0.05, z0 - s * 0.12], [x0 - c * 0.12, y0 + 0.2, z0 - s * 0.12], [x1 - c * 0.12, y1 + 0.2, z1 - s * 0.12], [-c, 0, -s]);
+      pb.paint('#d9e0e8', SURF.snow, 0);
+      pb.quadOut([x0, y0 + 0.2, z0], [x1, y1 + 0.2, z1], [x1 - c * 0.12, y1 + 0.2, z1 - s * 0.12], [x0 - c * 0.12, y0 + 0.2, z0 - s * 0.12], [0, 1, 0]);
+    }
+  }
+  // the gaga pit: an eight-sided timber wall, knee high
+  {
+    const [gx, gz, r] = ELEM_GAGA, gb = cell(gx, gz);
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * Math.PI * 2, a1 = ((k + 1) / 8) * Math.PI * 2;
+      const x0 = gx + Math.cos(a0) * r, z0 = gz + Math.sin(a0) * r, x1 = gx + Math.cos(a1) * r, z1 = gz + Math.sin(a1) * r;
+      const y0 = H(x0, z0), y1 = H(x1, z1), am = (a0 + a1) / 2, c = Math.cos(am), s = Math.sin(am);
+      gb.paint('#6a5238', SURF.plain, 0);
+      gb.quadOut([x0, y0 - 0.1, z0], [x1, y1 - 0.1, z1], [x1, y1 + 0.75, z1], [x0, y0 + 0.75, z0], [c, 0, s]);
+      gb.quadOut([x1, y1 - 0.1, z1], [x0, y0 - 0.1, z0], [x0, y0 + 0.75, z0], [x1, y1 + 0.75, z1], [-c, 0, -s]);
+      gb.paint('#e6ebf1', SURF.snow, 0);
+      gb.quadOut([x0, y0 + 0.75, z0], [x1, y1 + 0.75, z1], [x1 - c * 0.06, y1 + 0.75, z1 - s * 0.06], [x0 - c * 0.06, y0 + 0.75, z0 - s * 0.06], [0, 1, 0]);
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      ctx.colliders.addOBox(mx, mz, Math.hypot(x1 - x0, z1 - z0), 0.1, Math.atan2(-(z1 - z0), x1 - x0), H(mx, mz) - 0.5, H(mx, mz) + 0.75, 'fence');
+    }
+  }
+  // the concrete pad by the playground shed, kept shovelled (the basketball court west
+  // of it is OSM's pitch, built with the pitches below)
+  {
+    const [x0, z0, x1, z1] = ELEM_PAD;
+    slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], '#c4c2bb', 0.08);
+  }
+  for (const r of ELEM_WALKS) {
+    const [[ax, az], [bx, bz]] = r.pts;
+    slab([[ax - r.w / 2, az], [ax + r.w / 2, az], [bx + r.w / 2, bz], [bx - r.w / 2, bz]], '#c4c2bb', 0.08);
+  }
+  {
+    // in ~30 m pieces, each in its own cell
+    const [[ax, az], [bx, bz]] = ELEM_FENCE, n = Math.ceil(Math.hypot(bx - ax, bz - az) / 30);
+    for (let k = 0; k < n; k++) {
+      const p = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n], q = [ax + ((bx - ax) * (k + 1)) / n, az + ((bz - az) * (k + 1)) / n];
+      buildChainFence(cell((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), [p, q], 1.2, ctx, H);
+    }
   }
 
   // ---- pitches
@@ -337,6 +405,19 @@ export function buildCampus(world, ctx, campus) {
   for (const [x, z, r] of [[-668, -112, 2.3], [-660, -104, 2.3], [-650, -96, 2.35]]) buildSchoolBus(cell(x, z), { x, y: H(x, z), z, rot: r }, ctx, rng);
   // five buses parked side by side in the middle school's east lot (NAIP)
   for (let k = 0; k < 5; k++) { const x = -753.5, z = -257.5 + k * 4.5; buildSchoolBus(cell(x, z), { x, y: H(x, z), z, rot: Math.PI / 2 + 0.3 + rng.float(-0.03, 0.03) }, ctx, rng); }
+  // the thicket north-east of the woods by the stadium: grown up since the 2016 lidar
+  // (NAIP 2022 shows a dense clump, about 30 m across), so seeded here, young and bare
+  {
+    const tr = new RNG(4207);
+    for (let k = 0; k < 26; k++) {
+      const a = tr.float(0, 6.28), d = Math.sqrt(tr.float(0, 1)) * 13.5, x = -348 + Math.cos(a) * d, z = -168.5 + Math.sin(a) * d;
+      if (k % 3 === 2) world.place(tr.chance(0.5) ? 'shrub' : 'shrub_b', x, H(x, z) - 0.1, z, tr.float(0, 6.28), tr.float(0.8, 1.3), 1);
+      else world.place(tr.chance(0.7) ? 'bare_b' : 'bare_a', x, H(x, z) - 0.2, z, tr.float(0, 6.28), tr.float(0.6, 1.0), tr.float(0.85, 1.1));
+    }
+  }
+  // the middle school's small play structure on its rubber pad at the north-west corner
+  // (NAIP: the blue L against the building), slide to the west
+  buildPlayStructure(cell(-913.8, -322), -913.8, H(-913.8, -322), -322, Math.PI / 2, ctx, rng);
   // shipping containers west of the garage
   const cb = cell(-697, -95);
   for (let k = 0; k < 5; k++) {
@@ -346,6 +427,26 @@ export function buildCampus(world, ctx, campus) {
     cb.block(x, y, z, 12.2, 2.6, 2.44);
     cb.clearAO();
     ctx.colliders.addBox(x, z, 12.2, 2.44, y, y + 2.6, 'container');
+  }
+  // the staff stalls along the garage's south-east wall (NAIP 2022): yellow lines, with
+  // X-hatched no-parking bays between some of them
+  {
+    const a = [-622, -14.4], bEnd = [-592.3, -44.2], L = Math.hypot(bEnd[0] - a[0], bEnd[1] - a[1]);
+    const ux = (bEnd[0] - a[0]) / L, uz = (bEnd[1] - a[1]) / L, nx = -uz, nz = ux, D = 2.6;
+    const strip = (x0, z0, x1, z1, w, y, b) => {
+      const l = Math.hypot(x1 - x0, z1 - z0), px = -(z1 - z0) / l * w, pz = (x1 - x0) / l * w;
+      b.quadOut([x0 - px, y, z0 - pz], [x1 - px, y, z1 - pz], [x1 + px, y, z1 + pz], [x0 + px, y, z0 + pz], [0, 1, 0]);
+    };
+    const pat = 'XSSSSXSXSXSX', S = L / pat.length;
+    for (let k = 0; k <= pat.length; k++) {
+      const cx = a[0] + ux * S * k, cz = a[1] + uz * S * k, b = cell(cx, cz), y = H(cx, cz) + 0.03;
+      b.paint('#d4b02a', SURF.plain, 0);
+      strip(cx - nx * D, cz - nz * D, cx + nx * D, cz + nz * D, 0.06, y, b);
+      if (k === pat.length || pat[k] !== 'X') continue;
+      const ex = ux * S, ez = uz * S;
+      strip(cx - nx * D, cz - nz * D, cx + ex + nx * D, cz + ez + nz * D, 0.06, y, b);
+      strip(cx + nx * D, cz + nz * D, cx + ex - nx * D, cz + ez - nz * D, 0.06, y, b);
+    }
   }
   // the garage's two big lot lights
   for (const [x, z] of [[-612, -40], [-640, -110]]) buildLotLight(cell(x, z), x, H(x, z), z, ctx, { heads: 2, dir: 0.8 });
@@ -395,6 +496,46 @@ export function buildCampus(world, ctx, campus) {
       wb.quadOut([cx - ux * a - nx * b, y, cz - uz * a - nz * b], [cx + ux * a - nx * b, y, cz + uz * a - nz * b],
         [cx + ux * a + nx * b, y, cz + uz * a + nz * b], [cx - ux * a + nx * b, y, cz - uz * a + nz * b], [0, 1, 0]);
     }
+  }
+  // the entrance plaza and the walk along the north of the loop: raised concrete with
+  // a curb on every edge (the edges against the building are hidden by its walls)
+  for (const poly of [FRONT_PLAZA, LOOP_NORTH_WALK]) slab(poly, '#c4c2bb', 0.14);
+  // the planted beds against the facade: curbed, under snow, a few shrubs in each
+  for (const bed of FRONT_BEDS) {
+    slab(bed, '#e6ebf1', 0.3, SURF.snow, '#a3a39c');
+    const cx = bed.reduce((s, p) => s + p[0], 0) / bed.length, cz = bed.reduce((s, p) => s + p[1], 0) / bed.length;
+    for (let k = 0; k < 5; k++) {
+      const x = cx + rng.float(-2.2, 2.2), z = cz + rng.float(-2.2, 2.2);
+      if (inside(bed, x, z)) world.place(rng.chance(0.5) ? 'shrub' : 'shrub_b', x, H(x, z) + 0.3, z, rng.float(0, 6.28), rng.float(0.45, 0.7));
+    }
+  }
+  // the two accessible stalls at the head of the walk: blue outlines, a blue-hatched
+  // access aisle between them and a yellow pad where the aisle meets the walk
+  {
+    const [p0, p1] = FRONT_WALK, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const ux = (p1[0] - p0[0]) / L, uz = (p1[1] - p0[1]) / L, nx = -uz, nz = ux;
+    const quad = (b, cx, cz, a, w, y) => b.quadOut([cx - ux * a - nx * w, y, cz - uz * a - nz * w], [cx + ux * a - nx * w, y, cz + uz * a - nz * w],
+      [cx + ux * a + nx * w, y, cz + uz * a + nz * w], [cx - ux * a + nx * w, y, cz - uz * a + nz * w], [0, 1, 0]);
+    for (const t of [3.2, 6.8, 10.4]) {
+      // stall t: its centre 2.75 m off the walk's west curb; lines along u at each side
+      const cx = p0[0] + ux * t - nx * 5.15, cz = p0[1] + uz * t - nz * 5.15, y = H(cx, cz) + 0.03, b = cell(cx, cz);
+      b.paint('#2f5fb3', SURF.plain, 0);
+      for (const s of [-1, 1]) quad(b, cx + ux * s * 1.8, cz + uz * s * 1.8, 0.06, 2.75, y);
+      quad(b, cx - nx * 2.7, cz - nz * 2.7, 1.8, 0.06, y);
+    }
+    // the hatched aisle between the stalls (t 5..6.8 is the middle stall's left half)
+    const ax = p0[0] + ux * 6.8 - nx * 5.15, az = p0[1] + uz * 6.8 - nz * 5.15, b = cell(ax, az), y = H(ax, az) + 0.031;
+    b.paint('#2f5fb3', SURF.plain, 0);
+    for (let k = -2; k <= 2; k++) quad(b, ax + ux * k * 0.6 + nx * k * 0.4, az + uz * k * 0.6 + nz * k * 0.4, 0.07, 1.4, y);
+    for (const t of [3.2, 10.4]) {
+      // the wheelchair mark, a white square with a blue field
+      const cx = p0[0] + ux * t - nx * 5.6, cz = p0[1] + uz * t - nz * 5.6, y2 = H(cx, cz) + 0.032, bb = cell(cx, cz);
+      bb.paint('#e8e8e4', SURF.plain, 0); quad(bb, cx, cz, 0.55, 0.55, y2);
+      bb.paint('#2f5fb3', SURF.plain, 0); quad(bb, cx, cz, 0.42, 0.42, y2 + 0.002);
+    }
+    const px = p0[0] + ux * 6.8 - nx * 2.0, pz = p0[1] + uz * 6.8 - nz * 2.0, pb = cell(px, pz);
+    pb.paint('#d8b21e', SURF.concrete, 0);
+    quad(pb, px, pz, 0.6, 0.3, H(px, pz) + 0.155);
   }
   // yellow pads where the 6th Ave sidewalk ramps down across the two lot entrances
   // (the loop entrance and the south one by the Street View pano): one each side of

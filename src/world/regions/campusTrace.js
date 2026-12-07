@@ -15,6 +15,11 @@ export const FRONT_ISLANDS = [
   [-175.6,-79.5,2.6,2.6],
   [-170.5,-99.6,19.5,1.4],
   [-171,-92,7,2.2],
+  // the south lot's islands: the two curb ends of each stall row, the big one east
+  [-239.4,-1.9,2.2,2.2],
+  [-239.4,12.2,1.8,2.6],
+  [-224.5,12.2,1.8,2.6],
+  [-223,-3.7,3.4,5],
   [-144,-62,2.6,27],
 ];
 
@@ -30,6 +35,8 @@ const aisleAt = (off) => [
 export const FRONT_AISLES = [
   { pts: aisleAt(11.2) }, { pts: aisleAt(-11.2) }, { pts: aisleAt(-28.8) },
   { pts: [[-159.5, -86], [-159.5, -22]] },
+  // the south lot along W Beech St (south.png): one aisle, stalls both sides
+  { pts: [[-290, 5.6], [-241.8, 5.6]] },
 ];
 // stalls stay off the loop road (north of this line), the walk and the islands
 export const FRONT_LOT_NORTH = -86;
@@ -72,6 +79,24 @@ export const ELEM_PLAY = [
   { kind: 'swings', x: -294, z: -274 }, { kind: 'swings', x: -295.5, z: -259 }, { kind: 'swings', x: -345.6, z: -266 },
 ];
 
+// The playground's ground (NAIP 2022, traced): the wood-chip beds as ellipses [cx, cz,
+// half-x, half-z], each edged in timber; the gaga pit [cx, cz, r]; the paved pad by the
+// shed [x0, z0, x1, z1] (the court is OSM's pitch); the fence between the
+// playground and the field to the south; short walks from the back walk.
+export const ELEM_PITS = [
+  [-336.4, -295.6, 13.2, 8.4], [-383.2, -279.3, 4.3, 7.2], [-370.7, -276.4, 4.3, 10.8],
+  [-354.4, -278.8, 9.1, 7.2], [-383.2, -264.4, 4.8, 6], [-345.3, -266.1, 5.3, 6.5],
+  [-373.1, -257.7, 6, 5.3], [-313.1, -266.3, 6.5, 6], [-294.4, -273.5, 4.8, 6],
+  [-294.9, -258.4, 4.8, 6.5], [-278.1, -288.4, 12, 13.2], [-276.4, -264.4, 9.6, 9.6],
+];
+export const ELEM_GAGA = [-384.9, -294.9, 4.3];
+export const ELEM_PAD = [-311.2, -304, -292, -292.7];
+export const ELEM_FENCE = [[-455.2, -250], [-267.5, -250]];
+export const ELEM_WALKS = [
+  { w: 2.4, pts: [[-354.4, -306], [-354.4, -293]] },
+  { w: 2, pts: [[-417.5, -306], [-417.5, -300.4]] },
+];
+
 // The high school's exterior doors: where a walk meets the wall in the NAIP aerial
 // (school.js doorAt snaps each to the nearest wall). The main entrance is its own.
 export const HS_DOORS = [
@@ -97,3 +122,19 @@ export function campusClear(x, z) {
   }
   return c;
 }
+
+// The entrance plaza (NAIP 2022, front.png): white concrete from the front band of the
+// building out to the loop's west arc and the lot's north-west edge; the walk along
+// the north of the loop, to 6th Ave; the planted beds against the facade (mulch in
+// the photo, snow-covered here).
+export const FRONT_PLAZA = [[-202.5, -117], [-200, -108.2], [-205.1, -105.1], [-206.3, -96.5], [-204.3, -86.3],
+  [-197.2, -80.8], [-195.7, -80], [-204.5, -76.5], [-233.3, -65.9], [-239.6, -65.9], [-235.5, -70], [-233, -73.3],
+  [-226, -84], [-218, -95], [-210.2, -102.4]];
+export const LOOP_NORTH_WALK = [[-205, -112.2], [-141.3, -112.2], [-141.3, -108.2], [-200, -108.2]];
+export const FRONT_BEDS = [
+  [[-232.5, -71.5], [-226.5, -80], [-221.5, -84], [-221, -79], [-225.5, -72.5], [-229.5, -68.3]],
+  [[-216.5, -99.5], [-211, -103], [-206.8, -100.5], [-208.5, -96], [-213.5, -95]],
+];
+// The south lot's outline (south.png): OSM has no parking area here, so this is what
+// tells campus.js to line its stalls.
+export const SOUTH_LOT = [[-291, -6.5], [-237.5, -6.5], [-237.5, 15], [-291, 15]];

@@ -138,9 +138,28 @@ void main() {
   float r2 = dot(dir, dir);
   vec2 caOff = dir * uCA * r2 + vec2(0.0022 * tape + 0.004 * uTrack, 0.0);
   vec3 col;
-  col.r = texture(tScene, uv + caOff).r;
-  col.g = texture(tScene, uv).g;
-  col.b = texture(tScene, uv - caOff).b;
+  if (tape > 0.0 || uTrack > 0.0) {
+    // the tape's colour split is meant to be raw
+    col.r = texture(tScene, uv + caOff).r;
+    col.g = texture(tScene, uv).g;
+    col.b = texture(tScene, uv - caOff).b;
+  } else {
+    // The lens fringe moves only the smooth part of the picture: red and blue are
+    // shifted by the difference of a small blur (about 3 px) at the shifted and the
+    // true spot. Sampling them raw a pixel or two apart split pixel-fine detail (the
+    // chain-link wire and its far-off dither) into purple and green moire.
+    col = texture(tScene, uv).rgb;
+    vec2 p = 0.75 / uSceneRes;
+    vec2 ur = uv + caOff, ub = uv - caOff;
+    vec3 b0 = texture(tScene, uv + vec2(-p.x, -p.y)).rgb + texture(tScene, uv + vec2(p.x, -p.y)).rgb +
+              texture(tScene, uv + vec2(-p.x, p.y)).rgb + texture(tScene, uv + vec2(p.x, p.y)).rgb;
+    float br = texture(tScene, ur + vec2(-p.x, -p.y)).r + texture(tScene, ur + vec2(p.x, -p.y)).r +
+               texture(tScene, ur + vec2(-p.x, p.y)).r + texture(tScene, ur + vec2(p.x, p.y)).r;
+    float bb = texture(tScene, ub + vec2(-p.x, -p.y)).b + texture(tScene, ub + vec2(p.x, -p.y)).b +
+               texture(tScene, ub + vec2(-p.x, p.y)).b + texture(tScene, ub + vec2(p.x, p.y)).b;
+    col.r = max(col.r + (br - b0.r) * 0.25, 0.0);
+    col.b = max(col.b + (bb - b0.b) * 0.25, 0.0);
+  }
   col += texture(tBloom, uv).rgb * uBloom;
 
   // Vignette before the curve, as a lens does it (light falls off at the edges).

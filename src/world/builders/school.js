@@ -87,16 +87,16 @@ function parapet(b, pts, y, h, color, surf) {
 }
 
 // Window rows along every edge long enough: glass (rooms behind it) in a dark frame
-function windows(b, pts, y0, h, w, spacing, skip = null) {
+function windows(b, pts, y0, h, w, spacing, skip = null, frame = '#20262c', out = 0.03) {
   edges(pts, (ax, az, bx, bz, L, ux, uz, o) => {
     if (L < w + 2) return;
     const per = Math.max(1, Math.floor((L - 2) / spacing));
     const t0 = (L - (per - 1) * spacing) / 2;
     for (let k = 0; k < per; k++) {
-      const t = t0 + k * spacing, cx = ax + ux * t + o[0] * 0.03, cz = az + uz * t + o[2] * 0.03;
+      const t = t0 + k * spacing, cx = ax + ux * t + o[0] * out, cz = az + uz * t + o[2] * out;
       if (skip && skip(cx, cz)) continue;
       const hw = w / 2;
-      b.paint('#20262c', SURF.metal, 0);
+      b.paint(frame, SURF.metal, 0);
       b.quadOut([cx - ux * (hw + 0.08), y0 - 0.08, cz - uz * (hw + 0.08)], [cx + ux * (hw + 0.08), y0 - 0.08, cz + uz * (hw + 0.08)],
         [cx + ux * (hw + 0.08), y0 + h + 0.08, cz + uz * (hw + 0.08)], [cx - ux * (hw + 0.08), y0 + h + 0.08, cz - uz * (hw + 0.08)], o);
       b.paint('#0c0e15', SURF.glass, 0);
@@ -104,7 +104,7 @@ function windows(b, pts, y0, h, w, spacing, skip = null) {
       b.quadOut([cx - ux * hw + gx, y0, cz - uz * hw + gz], [cx + ux * hw + gx, y0, cz + uz * hw + gz],
         [cx + ux * hw + gx, y0 + h, cz + uz * hw + gz], [cx - ux * hw + gx, y0 + h, cz - uz * hw + gz], o);
       // mullion
-      b.paint('#20262c', SURF.metal, 0);
+      b.paint(frame, SURF.metal, 0);
       b.quadOut([cx - 0.04 * ux + gx * 2, y0, cz - 0.04 * uz + gz * 2], [cx + 0.04 * ux + gx * 2, y0, cz + 0.04 * uz + gz * 2],
         [cx + 0.04 * ux + gx * 2, y0 + h, cz + 0.04 * uz + gz * 2], [cx - 0.04 * ux + gx * 2, y0 + h, cz - 0.04 * uz + gz * 2], o);
     }
@@ -150,6 +150,13 @@ function icicles(b, pts, y) {
   edges(pts, (ax, az, bx, bz, L, ux, uz, o) => icicleLine(b, ax, az, bx, bz, y, o[0], o[2]));
 }
 
+// distance from (x, z) to the segment a-b
+function segDist(x, z, a, b) {
+  const ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / l2));
+  return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t);
+}
+
 // Wall slabs along an outline (the player walks round the building, not into it)
 function walls(pts, y0, y1, ctx) {
   edges(pts, (ax, az, bx, bz, L) => ctx.colliders.addOBox((ax + bx) / 2, (az + bz) / 2, L, 0.6, Math.atan2(-(bz - az), bx - ax), y0, y1, 'building'));
@@ -167,7 +174,8 @@ function block(b, pts, y, h, { body = BRICK, bodySurf = SURF.brick, top = null, 
     band(b, pts, bodyTop, y + h, top, SURF.metal, 0.06);         // metal panel cladding
     b.paint(trim, SURF.metal, 0);
     band(b, pts, bodyTop - 0.12, bodyTop, trim, SURF.metal, 0.1);
-    if (clerestory) windows(b, pts, bodyTop + topH * 0.3, topH * 0.4, 2.6, 2.75);
+    // (Street View: big white-framed panes in a pale band, most of the blue storey's height)
+    if (clerestory) windows(b, pts, bodyTop + topH * 0.22, topH * 0.56, 2.4, 2.75, null, '#e8eaec', 0.1);   // (out past the cladding)
   }
   if (win) windows(b, pts, y + 1.0, win.h, win.w, win.spacing, win.skip);
   parapet(b, pts, y + h, 0.7, top || body, top ? SURF.metal : bodySurf);
@@ -226,7 +234,7 @@ function letters(b, text, x, y, z, ux, uz, ox, oz, px, color = '#d8ccb0') {
       if (g[r][c] !== '1') continue;
       const u = (c - 2) * px, v = y - (row * 8 + r) * px;
       b.push(); b.translate(x + ux * u + ox * 0.04, v, z + uz * u + oz * 0.04); b.rotateY(Math.atan2(ox, oz));
-      b.box(0, 0, 0, px * 0.92, px * 0.92, 0.08);
+      b.box(0, 0, 0, px * 1.02, px * 1.02, 0.08);   // touching: the letters read solid
       b.pop();
     }
     row++;
@@ -328,8 +336,12 @@ export function buildHighSchool(b, pts, y, rng, ctx) {
   // inside the south-west gable block and the aux gym are left to those.
   const inRect = (x, z, r, m = 1.2) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
   const own = [[-335.9, -294.5, -58, -9.6], [-294, -258, -55, -9]];
+  // the curved front band (section 2) stands on this stretch of outline: its walls,
+  // not the one-storey wing's, so the two don't fight over the same plane
+  const FRONT_RUN = [[-202.5, -117], [-210.2, -102.4], [-218, -95], [-226, -84], [-233, -73.3], [-235.5, -70]];
+  const onFront = (x, z) => FRONT_RUN.some((p, i) => i > 0 && segDist(x, z, FRONT_RUN[i - 1], p) < 2.5);
   for (const south of [false, true]) {
-    edgeOnly = (x, z) => (z > -60) === south && !own.some((r) => inRect(x, z, r));
+    edgeOnly = (x, z) => (z > -60) === south && !own.some((r) => inRect(x, z, r)) && !onFront(x, z);
     block(b, pts, y, 6.0, { body: south ? TAN : BRICK, win: { h: 3.3, w: 3.0, spacing: 4.2, skip: (x, z) => near(x, z, 9) } });
     windows(b, pts, y + 3.05, 0.08, 3.0, 4.2, (x, z) => near(x, z, 9));   // the transom bar across each
     pilasters(b, pts, y + 0.9, y + 6.0, 8.4);
@@ -373,8 +385,8 @@ export function buildHighSchool(b, pts, y, rng, ctx) {
   const front = [[-202.5, -117], [-210.2, -102.4], [-218, -95], [-226, -84], [-233, -73.3], [-235.5, -70],
     [-247, -85], [-237.4, -97.1], [-226.5, -107.5], [-216.1, -113.6], [-205.7, -118.5]];
   edgeOnly = (x, z) => !near(x, z, 4.5);   // the tower stands in the band
-  block(b, front, y, 7.7, { win: { h: 2.4, w: 1.2, spacing: 1.5, skip: (x, z) => near(x, z, 6) || Math.hypot(x + 214, z + 99) < 6 } });
-  windows(b, front, y + 4.3, 2.4, 1.2, 1.5, (x, z) => near(x, z, 6) || Math.hypot(x + 214, z + 99) < 6);
+  block(b, front, y, 7.7, { win: { h: 2.4, w: 1.2, spacing: 1.5, skip: (x, z) => near(x, z, 6) || Math.hypot(x + 216, z + 97.3) < 3.2 } });
+  windows(b, front, y + 4.3, 2.4, 1.2, 1.5, (x, z) => near(x, z, 6) || Math.hypot(x + 216, z + 97.3) < 3.2);
   edgeOnly = null;
   walls(front, y - 2, y + 8.5, ctx);
 
@@ -455,7 +467,9 @@ export function buildHighSchool(b, pts, y, rng, ctx) {
   ctx.colliders.addBox(T.x, T.z, tw, tw, y - 1, y + th + 2, 'building');
 
   // the glass bay: from the point north-east along the curve
-  const e0 = [-217.8, -95.3], e1 = [-210.2, -102.4];
+  // (Street View from 6th Ave: the glass is only about 4.4 m wide, hard against the
+  // tower; the blue box runs on past it over brick, with a planted bed in front)
+  const e0 = [-218.6, -94.8], e1 = [-215.4, -97.8], cL = 12;
   const gL = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), gu = [(e1[0] - e0[0]) / gL, (e1[1] - e0[1]) / gL];
   const gn = [-gu[1], gu[0]];                                  // outward: south-east
   const G = (t, h, o = 0) => [e0[0] + gu[0] * t + gn[0] * o, y + h, e0[1] + gu[1] * t + gn[1] * o];
@@ -470,11 +484,11 @@ export function buildHighSchool(b, pts, y, rng, ctx) {
   { const [px, , pz] = G(gL + 0.9, 0, 0.4); b.block(px, y - 0.5, pz, 1.8, gh + 0.5, 1.8); ctx.colliders.addBox(px, pz, 1.8, 1.8, y, y + gh, 'building'); }
   // two pairs of doors at the foot of the glass
   b.paint('#1a1e22', SURF.metal, 0);
-  for (const t of [1.9, gL - 1.9]) { const [px, , pz] = G(t, 0, 0.26); b.push(); b.translate(px, y + 1.15, pz); b.rotateY(Math.atan2(gu[0], gu[1])); b.box(0, 0, 0, 0.06, 2.3, 1.9); b.pop(); }
+  for (const t of [gL / 2]) { const [px, , pz] = G(t, 0, 0.26); b.push(); b.translate(px, y + 1.15, pz); b.rotateY(Math.atan2(gu[0], gu[1])); b.box(0, 0, 0, 0.06, 2.3, 1.9); b.pop(); }
   // the blue box canopy: juts out over the doors from the top of the glass, its
   // underside tilting up toward the front
   b.paint(BLUE, SURF.metal, 0);
-  const cp = [G(-0.3, gh, 0), G(gL + 1.8, gh, 0), G(gL + 1.8, gh, 3.0), G(-0.3, gh, 3.0)];
+  const cp = [G(-0.3, gh, 0), G(cL, gh, 0), G(cL, gh, 3.0), G(-0.3, gh, 3.0)];
   const top = (p, h) => [p[0], y + h, p[2]];
   b.quadOut(top(cp[0], gh + 1.9), top(cp[1], gh + 1.9), top(cp[2], gh + 1.9), top(cp[3], gh + 1.9), [0, 1, 0]);
   b.quadOut(top(cp[3], gh - 0.4), top(cp[2], gh - 0.4), top(cp[2], gh + 1.9), top(cp[3], gh + 1.9), [gn[0], 0, gn[1]]);
@@ -484,14 +498,14 @@ export function buildHighSchool(b, pts, y, rng, ctx) {
   b.quadOut(top(cp[3], gh + 1.9), top(cp[2], gh + 1.9), top(cp[2], gh + 2.1), top(cp[3], gh + 2.1), [gn[0], 0, gn[1]]);
   // and the blue wall above it, up to the commons
   b.paint(BLUE, SURF.metal, 0);
-  b.quadOut(G(-0.6, gh + 1.9, 0.1), G(gL + 1.8, gh + 1.9, 0.1), G(gL + 1.8, 11.5, 0.1), G(-0.6, 11.5, 0.1), [gn[0], 0, gn[1]]);
+  b.quadOut(G(-0.6, gh + 1.9, 0.1), G(cL, gh + 1.9, 0.1), G(cL, 11.5, 0.1), G(-0.6, 11.5, 0.1), [gn[0], 0, gn[1]]);
   ctx.colliders.addBox((e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2, 2, 2, y, y + 0.1, 'step');
 
   // three flagpoles in the bed in front of the tower, the US flag tallest and north
   const fx = T.x + 8;
-  flagpole(b, fx, y, T.z - 2.6, 12.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
-  flagpole(b, fx, y, T.z, 10.5, ['#1b3f8f', '#1b3f8f', '#c9a227', '#1b3f8f'], ctx);
-  flagpole(b, fx, y, T.z + 2.6, 10.5, ['#1f2f6a', '#1f2f6a', '#e8e8e8'], ctx);
+  flagpole(b, fx, y, T.z - 2.6, 15.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  flagpole(b, fx, y, T.z, 13.5, ['#1b3f8f', '#1b3f8f', '#c9a227', '#1b3f8f'], ctx);
+  flagpole(b, fx, y, T.z + 2.6, 13.5, ['#1f2f6a', '#1f2f6a', '#e8e8e8'], ctx);
 
   // a low wall in front of the beds, and a dark sign (off at night, like the school)
   b.paint(STONE, SURF.concrete, 0);

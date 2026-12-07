@@ -1,13 +1,33 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, newest (the loading screen; the school back and ramp pads checked).*
+*Last updated 2026-12-06, newest (the whole campus checked against NAIP from above; the purple fence fix).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Newest (2026-12-06): a real loading screen
+## Newest (2026-12-06): the campus, piece by piece against the aerials
+- The owner wants the whole campus to match reality "pretty much 1:1" and said to
+  keep going without asking about each piece. Every piece was checked from straight
+  above with the NAIP photo laid over it (`tools/map/source/aerial/setup.js`):
+  - High school front: the entrance plaza, the walk along the loop, the planted
+    beds, the accessible stalls, the south lot's stalls and islands, the clerestory
+    and glass bay. `campusTrace.js` holds the traced outlines.
+  - Stadium, bus row and garage: they already lined up. Added the garage's yellow
+    staff stalls with X-hatched bays.
+  - Edgewood's playground: twelve timber-edged wood-chip beds, the gaga pit, the
+    shovelled shed pad, two walks and the fence to the field (the court is OSM's).
+  - Middle school: it lined up. Added the play structure at the north-west corner.
+  - Trees and roads: they line up. A thicket north-east of the stadium woods grew up
+    after the 2016 lidar, so it's seeded in `campus.js`.
+- Fixed: chain-link fences looked purple and green on High. The lens fringe
+  (`post.js`) sampled red and blue raw, a pixel or two apart, which split the
+  pixel-fine wire into colour. It now moves only the smooth part of the picture.
+  The tape look keeps the raw split.
+- Chromebook and High were checked, with no console errors.
+
+## Earlier (2026-12-06): a real loading screen
 - The game used to sit on a still "place and date" line while the town built. Now
   `ui/LoadingScreen.js` shows five original night scenes of the town in snow (SVG
   drawn in code, no image files): 5th Ave, the high school, Spring Lake, Pontaluna
