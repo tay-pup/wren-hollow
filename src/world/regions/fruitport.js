@@ -77,16 +77,22 @@ function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn
       const cx = (x0 + x1) / 2 + (m0x + m1x) / 4 * (o0 + o1), cz = (z0 + z1) / 2 + (m0z + m1z) / 4 * (o0 + o1);
       if (skip && skip(cx, cz)) continue;
       const P = (x, z, mx, mz, o) => { const px = x + mx * o, pz = z + mz * o; return [px, H(px, pz) + yOff, pz]; };
-      const A = P(x0, z0, m0x, m0z, o0), B = P(x0, z0, m0x, m0z, o1), C = P(x1, z1, m1x, m1z, o1), D = P(x1, z1, m1x, m1z, o0);
+      // strips across the road, so a crowned or uneven street doesn't let the ground
+      // (and its snow) poke up through the middle
+      const strips = Math.max(1, Math.ceil((o1 - o0) / 2.2));
       const cell = world.cell(cx, cz).clearAO().paint(color, surf, 0);
-      const v0 = cell.srf.length;
-      cell.quadOut(A, B, C, D, UP);
-      if (lanes) {
-        for (let q = v0; q < cell.srf.length; q += 2) {
-          const px = cell.pos[q * 1.5], pz = cell.pos[q * 1.5 + 2];
-          const dA = Math.min((px - A[0]) ** 2 + (pz - A[2]) ** 2, (px - D[0]) ** 2 + (pz - D[2]) ** 2);
-          const dB = Math.min((px - B[0]) ** 2 + (pz - B[2]) ** 2, (px - C[0]) ** 2 + (pz - C[2]) ** 2);
-          cell.srf[q + 1] = dA <= dB ? 1.6 : 2.4;
+      for (let q = 0; q < strips; q++) {
+        const oa = o0 + (o1 - o0) * q / strips, ob = o0 + (o1 - o0) * (q + 1) / strips;
+        const A = P(x0, z0, m0x, m0z, oa), B = P(x0, z0, m0x, m0z, ob), C = P(x1, z1, m1x, m1z, ob), D = P(x1, z1, m1x, m1z, oa);
+        const v0 = cell.srf.length;
+        cell.quadOut(A, B, C, D, UP);
+        if (lanes) {
+          // the position across the road, 1.6 (o0 edge) .. 2.4 (o1 edge), for the snow tracks
+          for (let v = v0; v < cell.srf.length; v += 2) {
+            const px = cell.pos[v * 1.5], pz = cell.pos[v * 1.5 + 2];
+            const onB = (px - A[0]) ** 2 + (pz - A[2]) ** 2 > 1e-6 && (px - D[0]) ** 2 + (pz - D[2]) ** 2 > 1e-6;
+            cell.srf[v + 1] = 1.6 + 0.8 * ((onB ? ob : oa) - o0) / (o1 - o0);
+          }
         }
       }
     }
@@ -191,7 +197,7 @@ export function buildFruitport(world, ctx) {
     // driveways and lot aisles inside the core come from the aerial photos instead
     if (r.kind === 'drive' && inPave(r)) continue;
     if (isSmall(r.kind) && dmin > R.small) continue;
-    const step = dmin < 600 ? 4 : dmin < 2000 ? 8 : 14;
+    const step = dmin < 600 ? 2 : dmin < 2000 ? 6 : 14;    // 2 m near: the 1 m lidar ground is bumpy
     const surf = r.kind === 'track' ? SURF.ground : r.kind === 'path' ? SURF.concrete : SURF.asphalt;
     // A bridge runs straight between its ends instead of following the ground.
     let hf = null;

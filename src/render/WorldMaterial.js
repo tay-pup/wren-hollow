@@ -17,6 +17,9 @@ varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying vec3 vColor;
 varying vec2 vSurf;
+#ifdef MAPPED
+varying vec2 vUv;
+#endif
 #ifdef LOD_FADE
 // Vegetation LOD crossfade (world/Vegetation.js): x..y fades in, z..w fades out,
 // by the instance's ground distance from the camera; x < 0 means no fade in.
@@ -62,6 +65,9 @@ void main() {
     vColor *= instanceColor;
   #endif
   vSurf = surf;
+  #ifdef MAPPED
+    vUv = uv;
+  #endif
   #ifdef LOD_FADE
     #ifdef USE_INSTANCING
       vec3 ic = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -88,6 +94,12 @@ ${LIGHT_PARS}
 ${SURFACES}
 uniform vec3 uTint;
 uniform float uEmissiveBoost;
+#ifdef MAPPED
+// downloaded models (world/Models.js): their own colour texture instead of the
+// procedural surface detail
+uniform sampler2D uMap;
+varying vec2 vUv;
+#endif
 uniform vec4 uBlackoutRect[4];
 uniform vec4 uBlackoutAmt;
 uniform float uForestDist;
@@ -260,7 +272,13 @@ void main() {
 #endif
   float dist = distance(cameraPosition, vWorldPos);
   vec3 V = (cameraPosition - vWorldPos) / max(dist, 1e-3);
+#ifdef MAPPED
+  vec4 tex = texture2D(uMap, vUv);
+  if (tex.a < 0.5) discard;
+  vec3 albedo = vColor * uTint * tex.rgb;
+#else
   vec3 albedo = vColor * uTint * surfaceDetail(vSurf.y, vWorldPos, N, dist);
+#endif
   float snow = snowCover(vSurf.y, vWorldPos, N);
   float wet = 0.0, berm = 0.0;
   bool road = vSurf.y > 1.55 && vSurf.y < 2.45 && N.y > 0.5 && uSnow > 0.0;
@@ -326,10 +344,11 @@ void main() {
 
 // terrain: forest-canopy shading and a polygon offset so roads and curbs laid
 // a few centimeters above the ground win depth ties at long range.
-export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.FrontSide, wind = 0, emissiveBoost = 1, terrain = false, forestDist = null, pave = null } = {}) {
+export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.FrontSide, wind = 0, emissiveBoost = 1, terrain = false, forestDist = null, pave = null, map = null } = {}) {
   const defines = { LAMP_SHADOWS: '', SHADOW_TAPS: lights.shadowTaps || 4, SNOW_DETAIL: lights.snowDetail ?? 2 };
   if (terrain) defines.TERRAIN = '';
   if (terrain && pave) defines.PAVE = '';
+  if (map) defines.MAPPED = '';
   const mat = new THREE.ShaderMaterial({
     name: terrain ? 'TerrainMaterial' : 'WorldMaterial',
     uniforms: {
@@ -338,6 +357,7 @@ export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.Fron
       uEmissiveBoost: { value: emissiveBoost },
       uWind: { value: wind },
       uForestDist: forestDist ?? { value: 600 },
+      ...(map ? { uMap: { value: map } } : {}),
       ...(terrain && pave ? { uPave: { value: pave.texture }, uPaveRect: { value: pave.rect } } : {}),
     },
     defines,
