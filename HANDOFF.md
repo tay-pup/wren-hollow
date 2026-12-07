@@ -1,5 +1,12 @@
 # Handoff: where the work stopped
 
+> **2026-12-07: the game moved to Unity.** The owner restarted it in Unity 6.6 (URP), one
+> system at a time, in a new project next to this one: `../wren-hollow-unity` (its own
+> CLAUDE.md and HANDOFF.md). This three.js version is retired. Its story, casting, voice,
+> sound and world docs still apply. `src/content/homePlan.js` (the home at real size) is
+> the source of the Unity house's `HomePlan.json`. `src/render/shaders/glass.js` was
+> unfinished when the move happened.
+
 *Last updated 2026-12-06, newest (the loading screen draws the real town; no more freeze at 96%; houses to be our own).*
 
 ## The owner works from three places
