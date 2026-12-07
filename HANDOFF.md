@@ -1,13 +1,32 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, latest (enterable houses: walk-in grid, doors; house sounds; research; no objective text).*
+*Last updated 2026-12-06, newest (rooms behind every window; scanned CC0 textures on map-built houses).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Latest (2026-12-06, newest): enterable houses, the start of the real game
+## Newest (2026-12-06): rooms behind the windows, real textures on the houses
+The owner OK'd fake rooms behind the windows of houses you can't enter, with full rooms
+only in the story houses.
+- **Rooms behind windows** (, ): every glass
+  surface (SURF.glass, id 12) is interior-mapped. A room 4.2 x 2.8 x 3.6 m in the window's
+  frame, with wallpaper or panelling, carpet or boards, a piece of furniture, a picture, a
+  doorway, a lamp (lit windows: surf.x is the strength, vColor the colour), corner shading
+  and some sheer curtains. Hashed per room. Dark rooms read dimly by day. Past 220 m it's
+  just the average colour. Lit windows in ,  and the far
+   are glass now (the old curtain quads are gone).
+- **Scanned textures** (, ): CC0
+  ambientCG siding, shingles, brick and planks (colour and normal, 512 px,
+  , ledger REFERENCES.md §5). One texture array, planar-mapped
+  along each wall or roof. The paint colour stays and the scan adds grain and relief. It
+  fades in when loaded. Only on snowDetail >= 1, so Chromebook keeps the procedural detail
+  (checked: it compiles and shows no change there).
+- **Next:** steps 1–4 of the list below (hollow the home, our own rooms, indoor
+  lighting, decor), then the wake-up phone opening.
+
+## Earlier (2026-12-06): enterable houses, the start of the real game
 The owner asked for (1) full decorated interiors, then (2) the real game loop and story,
 starting by **waking up to the phone ringing**; (3) no objective text top-right; (4) a
 study of old-style horror games; then (5) "houses are definitely too small, and all
