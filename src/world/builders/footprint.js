@@ -103,7 +103,7 @@ export function buildFootprint(b, rng, o, ctx) {
           const t = (L - per * o.spacing) / 2 + (k + 0.5) * o.spacing;
           const cx = ax + ux * t + nx, cz = az + uz * t + nz, hw = o.winW / 2;
           const lit = rng.chance(o.lit);
-          b.paint(lit ? rng.pick(o.glow) : '#0c0e15', lit ? SURF.plain : SURF.glass, lit ? rng.float(1.2, 2.2) : 0);
+          b.paint(lit ? rng.pick(o.glow) : '#0c0e15', SURF.glass, lit ? rng.float(1.2, 2.2) : 0);
           b.quadOut([cx - ux * hw, wy - 0.7, cz - uz * hw], [cx + ux * hw, wy - 0.7, cz + uz * hw],
             [cx + ux * hw, wy + 0.7, cz + uz * hw], [cx - ux * hw, wy + 0.7, cz - uz * hw], out);
         }

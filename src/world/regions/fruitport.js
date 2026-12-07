@@ -139,7 +139,7 @@ function buildBlock(b, rng, { x, y, z, rot, w, d, h, flat, windows }, ctx) {
       for (let i = 0; i < per; i++) {
         const wx = -w / 2 + (i + 0.5) * (w / per), wy = 0.4 + f * 3 + 1.6;
         const lit = !flat && rng.chance(0.35);   // flat = commercial: closed at night
-        b.paint(lit ? rng.pick(GLOW) : '#0c0e15', lit ? SURF.plain : SURF.metal, lit ? rng.float(1.2, 2.4) : 0);
+        b.paint(lit ? rng.pick(GLOW) : '#0c0e15', SURF.glass, lit ? rng.float(1.2, 2.4) : 0);
         b.quad([wx - 0.55, wy - 0.65, d / 2 + 0.02], [wx + 0.55, wy - 0.65, d / 2 + 0.02], [wx + 0.55, wy + 0.65, d / 2 + 0.02], [wx - 0.55, wy + 0.65, d / 2 + 0.02]);
       }
     }

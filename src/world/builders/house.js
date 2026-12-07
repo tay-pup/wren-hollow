@@ -17,10 +17,11 @@ export function windowAt(b, wx, wy, ww, wh, lit, trim, rng, out) {
   if (lit) {
     color = rng.chance(0.08) ? TV : rng.pick(GLOW);
     strength = rng.float(1.6, 3.0);
-    b.paint(color, SURF.plain, strength);
+    b.paint(color, SURF.glass, strength);
   } else b.paint('#0c0e15', SURF.glass, 0);
   b.quad([wx - ww / 2, wy - wh / 2, 0.02], [wx + ww / 2, wy - wh / 2, 0.02], [wx + ww / 2, wy + wh / 2, 0.02], [wx - ww / 2, wy + wh / 2, 0.02]);
-  const curtain = lit && rng.chance(0.5);
+  // curtains are drawn by the room behind the glass (render/shaders/rooms.js)
+  const curtain = false;
   if (lit && out) {
     out.push({
       position: new THREE.Vector3(wx, wy, -0.3).applyMatrix4(b.m),

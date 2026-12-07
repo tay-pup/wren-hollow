@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NOISE, LIGHT_PARS, SURFACES } from './shaders/common.js';
+import { ROOMS } from './shaders/rooms.js';
 
 // One shader for everything opaque: static world, instanced trees, skinned
 // characters. Geometry carries a vec3 `color` (albedo) and vec2 `surf`
@@ -92,6 +93,7 @@ const fragmentShader = /* glsl */ `
 ${NOISE}
 ${LIGHT_PARS}
 ${SURFACES}
+${ROOMS}
 uniform vec3 uTint;
 uniform float uEmissiveBoost;
 #ifdef MAPPED
@@ -335,9 +337,11 @@ void main() {
   vec3 col = albedo * directLight(vWorldPos, N);
 #else
   vec3 col = albedo * directLight(vWorldPos, N);
-  if (vSurf.x > 0.0) col += vColor * vSurf.x * uEmissiveBoost * (1.0 - blackout(vWorldPos));
-  else if (vSurf.y > 11.5) {
-    // glass (dark windows): Fresnel reflection of the sky and the yard, and the moon's glint
+  if (vSurf.y > 11.5) {
+    // glass: the room behind it (shaders/rooms.js; lit by its lamp when surf.x > 0),
+    // then a Fresnel reflection of the sky and the yard, and the moon's glint
+    float lit = max(vSurf.x, 0.0) * uEmissiveBoost * (1.0 - blackout(vWorldPos));
+    col = windowRoom(vWorldPos, N, V, vColor, lit, dist);
     vec3 R = reflect(-V, N);
     float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
     vec3 env = skyLight(R) * (R.y > 0.0 ? 1.4 : 0.6);
@@ -346,7 +350,7 @@ void main() {
     if (uMoonShadow >= 0.0) spec *= moonShadow(vWorldPos, N);
 #endif
     col = col * (1.0 - F) + (env + uMoonCol * spec) * F;
-  }
+  } else if (vSurf.x > 0.0) col += vColor * vSurf.x * uEmissiveBoost * (1.0 - blackout(vWorldPos));
 #endif
 #if SNOW_DETAIL >= 1
   if (wet > 0.02) col += wetSheen(vWorldPos, V) * wet;
