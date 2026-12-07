@@ -34,6 +34,18 @@ function nextFrames(n) {
   ]);
 }
 
+// Main-thread stalls while loading (each task over 50 ms), for finding what freezes the bar.
+const longTasks = (globalThis.wrenLongTasks = []);
+try { new PerformanceObserver((l) => { for (const e of l.getEntries()) longTasks.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask' }); } catch { /* not supported */ }
+
+// ?coldshaders (testing): make every shader new to the GPU's program cache, so a
+// reload compiles like a first launch.
+if (new URLSearchParams(location.search).has('coldshaders')) {
+  const src = WebGL2RenderingContext.prototype.shaderSource, nonce = Math.random();
+  WebGL2RenderingContext.prototype.shaderSource = function (sh, text) { return src.call(this, sh, text + '\n// ' + nonce); };
+}
+const mark = (name) => (globalThis.wrenBootMarks ||= []).push([name, Math.round(performance.now())]);
+
 async function boot() {
   if (!hasWebGL2()) {
     showFatal('This game needs WebGL 2. Try a current version of Chrome, Edge or Firefox with hardware acceleration on.');
@@ -54,16 +66,20 @@ async function boot() {
   const title = new TitleScreen(game);
   // Compile every shader now, behind the loading screen, not in the first seconds
   // of the title (a hitch there would look like a freeze).
+  mark('content done');
   await progress.stage('shaders');
-  try { await game.renderer.gl.compileAsync(game.scene, game.camera); } catch (e) { console.warn('[boot] shader warm-up skipped', e); }
+  try { await game.renderer.warmup((f) => progress.tick(f)); } catch (e) { console.warn('[boot] shader warm-up skipped', e); }
+  mark('compiled');
   title.show();
   game.start();
   // The first frames still build shadow maps and passes the warm-up can't reach, so the
   // bar reads 100% only once the title scene is really on screen underneath; then fade.
   await nextFrames(3);
+  mark('first frames');
   await progress.finish();
   await new Promise((r) => setTimeout(r, 400));
   loading.hide();
+  mark('hidden');
   window.wren = game; // handy in the devtools console
 }
 

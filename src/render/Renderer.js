@@ -185,6 +185,62 @@ export class Renderer {
     this.lights.uniforms.uSnap.value = retro ? sh * 0.5 : 0;
   }
 
+  // Compile every program the first frames use, each against the target it really
+  // draws into: three.js keys a program by its output (linear into our HDR targets,
+  // sRGB to the screen), so a warm-up aimed at the screen compiled the wrong ones and
+  // the first frame recompiled the whole world on the main thread (14 s with a cold
+  // shader cache, 2026-12-06). Programs compile in parallel (KHR_parallel_shader_compile)
+  // while the loading screen keeps painting.
+  // onProgress(f): polled every 100 ms. The driver finishes most programs at once and
+  // then spends seconds on the big world shaders, so the share of ready programs alone
+  // would stall the bar: it follows whichever is further, that share or an easing
+  // clock (about 3.5 s, a cold-cache compile on a mid PC), and only reaches 1 when done.
+  async warmup(onProgress) {
+    const gl = this.gl, jobs = [], prev = gl.getRenderTarget();
+    const compile = (scene, camera, target) => { gl.setRenderTarget(target); jobs.push(gl.compileAsync(scene, camera)); };
+    compile(this.scene, this.camera, this.sceneRT);
+    compile(this.fxScene, this.camera, this.atmRT);
+    // Variants the title scene doesn't hold: the people (skinned) and double-sided
+    // props, which first show up when a game starts (an 8 s stall there otherwise).
+    let wm = null;
+    this.scene.traverse((o) => { if (!wm && o.isMesh && o.material?.name === 'WorldMaterial' && o.material.defines?.LOD_FADE === undefined) wm = o.material; });
+    const scratch = [];
+    if (wm) {
+      const extra = new THREE.Scene(), geo = new THREE.BoxGeometry(), bone = new THREE.Bone();
+      for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
+        const m = wm.clone();
+        m.side = side;
+        scratch.push(m);
+        const sk = new THREE.SkinnedMesh(geo, m);
+        sk.add(bone);
+        sk.bind(new THREE.Skeleton([bone]));
+        extra.add(new THREE.Mesh(geo, m), sk);
+      }
+      compile(extra, this.camera, this.sceneRT);
+    }
+    for (const [m, t] of [[this.atmosMat, this.atmRT], [this.downMat, this.mips[0]], [this.upMat, this.mips[0]], [this.compMat, null]]) {
+      this.quad.material = m;
+      compile(this.postScene, this.postCam, t);
+    }
+    this.shadows.warmup(compile);
+    gl.setRenderTarget(prev);
+    let done = false;
+    const t0 = performance.now();
+    const all = Promise.all(jobs).then(() => { done = true; });
+    while (!done && onProgress) {
+      const progs = gl.info.programs;
+      let ready = 0;
+      for (const p of progs) if (p.isReady()) ready++;
+      const clock = 1 - Math.exp(-(performance.now() - t0) / 3500);
+      await onProgress(Math.min(0.97, Math.max(ready / Math.max(1, progs.length), clock)));
+      await Promise.race([all, new Promise((r) => setTimeout(r, 100))]);
+    }
+    await all;
+    // Kept, not disposed: disposing a material releases its program, and the game would
+    // build it again when the first person appears.
+    this.warmKeep = scratch;
+  }
+
   pass(material, target) {
     this.quad.material = material;
     this.gl.setRenderTarget(target);

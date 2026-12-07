@@ -21,7 +21,7 @@ export const STAGES = [
   ['settle', 5, 'Settling the snow'],
   ['audio', 3, 'Tuning the radio'],
   ['content', 5, 'Waking the neighbours'],
-  ['shaders', 4, 'Warming up the lights'],
+  ['shaders', 14, 'Warming up the lights'],   // the GPU compiling: most of a first launch
 ];
 
 const yieldNow = () => new Promise((r) => setTimeout(r, 0));
@@ -50,10 +50,18 @@ export class LoadProgress {
 
   emit() { for (const fn of this.listeners) fn(this.value, this.label, this.detail); }
 
+  // How long the main thread went without painting (kept for the dev overlay and for
+  // finding stalls: window.wrenLoadGaps lists every gap over 80 ms).
+  note(now) {
+    const gap = now - this.lastYield;
+    if (gap > 80) (globalThis.wrenLoadGaps ||= []).push({ at: Math.round(this.value * 100), stage: this.label, detail: this.detail, ms: Math.round(gap) });
+  }
+
   // Start a stage (skipped ones count as done). Always yields, so each stage paints.
   async stage(key, detail = '') {
     const i = this.index.get(key);
     if (i === undefined || i < this.current) return;
+    this.note(performance.now());
     this.current = i;
     this.frac = 0;
     this.label = STAGES[i][2];
@@ -69,6 +77,7 @@ export class LoadProgress {
     if (detail !== undefined) this.detail = detail;
     const now = performance.now();
     if (now - this.lastYield < 60) return;
+    this.note(now);
     this.emit();
     this.lastYield = now;
     await yieldNow();

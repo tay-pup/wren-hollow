@@ -80,6 +80,8 @@ const DETAIL_BLEND = 150; // metres over which the lidar core fades into the 10 
 // (Content-Encoding); otherwise it's unzipped here.
 // While the map loads, fetches report their bytes here (the loading screen bar).
 let onBytes = null;
+// Give the loading screen a frame between the heavier steps.
+const breathe = () => new Promise((r) => setTimeout(r, 0));
 const get = (url) => trackedFetch(url, onBytes);
 
 async function loadGz(url) {
@@ -93,6 +95,7 @@ async function loadGz(url) {
 
 async function loadDetail(url, D) {
   const buf = await loadGz(url);
+  await breathe();
   const a = new Int16Array(buf), n = D.nx;
   if (a.length !== D.nx * D.nz) throw new Error(`${url}: expected ${D.nx * D.nz} samples, got ${a.length}`);
   for (let i = 1; i < n; i++) a[i] += a[i - 1];
@@ -124,8 +127,11 @@ export class MapData {
       json.footprints ? loadGz(base + json.footprints.file) : null,
       json.pave ? loadGz(base + json.pave.file) : null,
     ]).then((r) => { fp = r[5]; pave = r[6]; return r; });
+    await breathe();
     const m = new MapData(json, new Int16Array(h), new Uint8Array(c), d, t, cn);
+    await breathe();
     if (fp) m.addFootprints(fp);
+    await breathe();
     // Paved ground over the core (driveways, lots, sidewalks) from the 2022 aerial
     // imagery: the paved share of each 1 m cell, 0..255 (import.mjs).
     if (pave) m.pave = { ...json.pave, data: new Uint8Array(pave) };
@@ -133,6 +139,7 @@ export class MapData {
     m.playArea = await fetch(base + 'play_area.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
     // The school campus: pitches, lots, aisles, fences, bleachers (tools/map/campus.mjs). Optional.
     m.campus = await fetch(base + 'campus.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    await breathe();
     if (m.campus && m.pave) paveCampus(m);
     return m;
   }

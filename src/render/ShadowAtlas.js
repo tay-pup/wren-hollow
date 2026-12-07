@@ -155,6 +155,21 @@ export class ShadowAtlas {
     }
   }
 
+  // Renderer.warmup: every depth-only program variant (plain, instanced, instanced with
+  // colours, skinned) into the atlas.
+  warmup(compile) {
+    if (!this.enabled) return;
+    const scene = new THREE.Scene(), geo = new THREE.BoxGeometry();
+    for (const m of [this.depthStill, this.depthWind]) {
+      const tinted = new THREE.InstancedMesh(geo, m, 1), bone = new THREE.Bone(), sk = new THREE.SkinnedMesh(geo, m);
+      tinted.setColorAt(0, new THREE.Color());
+      sk.add(bone);
+      sk.bind(new THREE.Skeleton([bone]));
+      scene.add(new THREE.Mesh(geo, m), new THREE.InstancedMesh(geo, m, 1), tinted, sk);
+    }
+    compile(scene, this.flashCam, this.rt);
+  }
+
   dummyDepth() {
     if (!this.dummy) {
       const d = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
