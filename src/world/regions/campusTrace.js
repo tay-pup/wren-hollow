@@ -14,7 +14,7 @@ export const FRONT_ISLANDS = [
   [-152.5,-37.5,1.6,2.2],
   [-175.6,-79.5,2.6,2.6],
   [-170.5,-99.6,19.5,1.4],
-  [-171,-92,7,2.2],
+  [-174,-91.5,9.8,3.1],
   // the south lot's islands: the two curb ends of each stall row, the big one east
   [-239.4,-1.9,2.2,2.2],
   [-239.4,12.2,1.8,2.6],
@@ -137,4 +137,7 @@ export const FRONT_BEDS = [
 ];
 // The south lot's outline (south.png): OSM has no parking area here, so this is what
 // tells campus.js to line its stalls.
-export const SOUTH_LOT = [[-291, -6.5], [-237.5, -6.5], [-237.5, 15], [-291, 15]];
+// Grass the baked pave map counts as lot (NAIP 2022): the strip between the south lot's
+// last row and the Beech St walk, and the corner west of that row. [x0, z0, x1, z1]
+export const UNPAVE = [[-282.4, 14, -241.8, 15.3], [-282.4, 8.7, -273.5, 15.3]];
+export const SOUTH_LOT =[[-291, -6.5], [-237.5, -6.5], [-237.5, 15], [-291, 15]];

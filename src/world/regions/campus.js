@@ -134,17 +134,32 @@ export function buildCampus(world, ctx, campus) {
     if (THREE.ShapeUtils.area(c) < 0) c.reverse();
     const b = cell(poly[0][0], poly[0][1]), Y = (p) => H(p.x, p.y) + lift;
     b.paint(color, surf, 0);
-    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(c, [])) {
-      const A = c[i], B2 = c[j], C = c[k];
+    // the top follows the ground: each triangle halved across its longest edge until
+    // every edge is under 3 m (the curb below is cut at the same 3 m, near enough)
+    const top = (A, B2, C, depth) => {
+      const lab = Math.hypot(A.x - B2.x, A.y - B2.y), lbc = Math.hypot(B2.x - C.x, B2.y - C.y), lca = Math.hypot(C.x - A.x, C.y - A.y);
+      const lmax = Math.max(lab, lbc, lca);
+      if (depth < 16 && lmax > 3) {
+        if (lab === lmax) { const m = new THREE.Vector2().addVectors(A, B2).multiplyScalar(0.5); top(A, m, C, depth + 1); top(m, B2, C, depth + 1); }
+        else if (lbc === lmax) { const m = new THREE.Vector2().addVectors(B2, C).multiplyScalar(0.5); top(A, B2, m, depth + 1); top(A, m, C, depth + 1); }
+        else { const m = new THREE.Vector2().addVectors(C, A).multiplyScalar(0.5); top(A, B2, m, depth + 1); top(m, B2, C, depth + 1); }
+        return;
+      }
       b.quadOut([A.x, Y(A), A.y], [B2.x, Y(B2), B2.y], [C.x, Y(C), C.y], [C.x, Y(C), C.y], [0, 1, 0]);
-    }
+    };
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(c, [])) top(c[i], c[j], c[k], 0);
     b.paint(curb, SURF.concrete, 0);
     for (let i = 0; i < c.length; i++) {
       const A = c[i], B2 = c[(i + 1) % c.length], ex = B2.x - A.x, ez = B2.y - A.y, l = Math.hypot(ex, ez) || 1;
-      b.quadOut([A.x, Y(A) - lift - 0.15, A.y], [B2.x, Y(B2) - lift - 0.15, B2.y], [B2.x, Y(B2), B2.y], [A.x, Y(A), A.y], [ez / l, 0, -ex / l]);
+      // in pieces of 3 m or less, so the curb keeps to the ground (and meets the split top)
+      const n = Math.max(1, Math.ceil(l / 3) ), P = (t) => new THREE.Vector2(A.x + ex * t, A.y + ez * t);
+      for (let s = 0; s < n; s++) {
+        const p = P(s / n), q = P((s + 1) / n);
+        b.quadOut([p.x, Y(p) - lift - 0.15, p.y], [q.x, Y(q) - lift - 0.15, q.y], [q.x, Y(q), q.y], [p.x, Y(p), p.y], [ez / l, 0, -ex / l]);
+      }
     }
   };
-  const inLot = (x, z) => lots.some((p) => inside(p, x, z)) || inFront(x, z) || (inside(SOUTH_LOT, x, z) && offIsland(x, z) && !(x < -278 && z > 7.5));   // (the west exit to Beech St)
+  const inLot = (x, z) => lots.some((p) => inside(p, x, z)) || inFront(x, z) || (inside(SOUTH_LOT, x, z) && offIsland(x, z) && !(x < -273.5 && z > 8.2));   // (the grass corner west of the last row: UNPAVE)
 
   // ---- fences from the map
   for (const f of campus.fences) buildChainFence(cell(f.pts[0][0], f.pts[0][1]), f.pts, 1.8, ctx, H);
@@ -250,8 +265,9 @@ export function buildCampus(world, ctx, campus) {
         const gx = A.cx + A.ux * half * s, gz = A.cz + A.uz * half * s;
         buildGoalpost(b, gx, H(gx, gz), gz, Math.atan2(A.ux * s, A.uz * s) + Math.PI, ctx);
       }
-      // four light towers at the corners (off)
-      for (const s of [-1, 1]) for (const t of [-1, 1]) {
+      // four light towers at the corners (off): the stadium only; the practice fields
+      // have none (NAIP)
+      if (Math.hypot(A.cx - STADIUM.cx, A.cz - STADIUM.cz) < 40) for (const s of [-1, 1]) for (const t of [-1, 1]) {
         const lx = A.cx + A.ux * A.len * 0.3 * s - A.uz * (A.wid / 2 + 6) * t, lz = A.cz + A.uz * A.len * 0.3 * s + A.ux * (A.wid / 2 + 6) * t;
         const ly = H(lx, lz);
         b.paint('#8c9094', SURF.metal, 0);
@@ -545,6 +561,17 @@ export function buildCampus(world, ctx, campus) {
     const x = -135.2 - ((z + 110) / 90) * 0.9 - 5.4, y = H(x, z) + 0.135, wb = cell(x, z);
     wb.paint('#d8b21e', SURF.concrete, 0);
     wb.quadOut([x - 0.7, y, z - 0.45], [x + 0.7, y, z - 0.45], [x + 0.7, y, z + 0.45], [x - 0.7, y, z + 0.45], [0, 1, 0]);
+  }
+  // the crossing of the loop's exit lane: the walk down the east side of the lot
+  // (x -148.5) ramps down at its north end, and the loop's north walk ramps down
+  // opposite it; a yellow pad at each
+  slab([[-150.3, -94], [-147.5, -94], [-147.5, -36.6], [-150.3, -36.6]], '#c4c2bb', 0.14);
+  for (const z of [-93.55, -108.65, -37.05]) {
+    const x = -148.9, wb = cell(x, z);
+    let y = -Infinity;   // over the slab's top at all four corners (it follows the ground's slope)
+    for (const [dx, dz] of [[-0.8, -0.45], [0.8, -0.45], [0.8, 0.45], [-0.8, 0.45]]) y = Math.max(y, H(x + dx, z + dz) + 0.152);
+    wb.paint('#d8b21e', SURF.concrete, 0);
+    wb.quadOut([x - 0.8, y, z - 0.45], [x + 0.8, y, z - 0.45], [x + 0.8, y, z + 0.45], [x - 0.8, y, z + 0.45], [0, 1, 0]);
   }
   // light poles along the front walk
   for (const [x, z] of [[-196, -80], [-196, -106]]) buildLotLight(cell(x, z), x, H(x, z), z, ctx, { heads: 1, dir: Math.PI / 2 });

@@ -244,9 +244,18 @@ export async function buildFruitport(world, ctx, progress = null) {
       const bySchool = map.campus && r.pts.some(([x, z]) => x > -360 && x < -120 && z > -250 && z < 40);
       if (bySchool || isDeveloped(map.coverAt(mid[0], mid[1]))) {
         const onOther = (x, z) => map.nearestRoad(x, z, { exclude: r, kinds: ['street', 'main', 'highway', 'ramp'] }, near).d < 1.2;
+        // Beech St along the school (NAIP): one walk only, on the school side, set back
+        // behind a grass strip, its near edge about 10.8 m from the road's centre
+        const beech = bySchool && r.pts.every(([, z]) => z > 10 && z < 50);
+        const front = (x) => x > -350 && x < -140;
         for (const side of [-1, 1]) {
           const o0 = side * (r.half + 1.4), o1 = side * (r.half + 2.9);
-          band(world, r.pts, Math.min(o0, o1), Math.max(o0, o1), 0.12, '#6e6d68', SURF.concrete, 3, onOther);
+          band(world, r.pts, Math.min(o0, o1), Math.max(o0, o1), 0.12, '#6e6d68', SURF.concrete, 3, beech ? (x, z) => onOther(x, z) || front(x) : onOther);
+        }
+        if (beech) {
+          const north = r.pts.at(-1)[0] > r.pts[0][0] ? -1 : 1;   // the band's normal is +z for an eastbound line
+          const o0 = north * 10.8, o1 = north * 12.3;
+          band(world, r.pts, Math.min(o0, o1), Math.max(o0, o1), 0.12, '#6e6d68', SURF.concrete, 3, (x, z) => onOther(x, z) || !front(x));
         }
       }
     }

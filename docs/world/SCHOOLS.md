@@ -62,9 +62,6 @@ logos: the high school is **Wren Hollow High**; the tower reads **FHS** (the own
   hang from every parapet, the gable eaves and the door canopies (seeded by position).
 
 ## Still to do
-- The drop-off loop's crossings have no ramp pads yet (only the front walk ends and
-  the 6th Ave walk at both lot entrances do).
-- The south lot's curb returns at its exits, and the Beech St walk's setback (the
-  real one is about 10 m from the road's centre).
-- The middle school's back (the practice field) from the ground, against Street View.
+- The middle school's back has no Street View (no road behind it); it is checked
+  against NAIP only.
 - Farther angles at night.

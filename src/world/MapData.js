@@ -1,4 +1,4 @@
-import { FRONT_PAVE, FRONT_ISLANDS, STADIUM, stadiumDist, CAMPUS_DRIVES } from './regions/campusTrace.js';
+import { FRONT_PAVE, FRONT_ISLANDS, UNPAVE, STADIUM, stadiumDist, CAMPUS_DRIVES } from './regions/campusTrace.js';
 import { fbm2, noise2, smoothstep } from '../core/rng.js';
 import { trackedFetch } from '../core/LoadProgress.js';
 
@@ -45,6 +45,10 @@ function paveCampus(m) {
   fillPoly(FRONT_PAVE, set);
   for (const [x, z, a, b] of FRONT_ISLANDS) for (let u = -a; u <= a; u += c * 0.5) for (let v = -b; v <= b; v += c * 0.5)
     if ((u * u) / (a * a) + (v * v) / (b * b) <= 1) { const i = Math.floor((x + u - P.x0) / c), j = Math.floor((z + v - P.z0) / c); if (i >= 0 && j >= 0 && i < P.nx && j < P.nz) d[j * P.nx + i] = 0; }
+  for (const [x0, z0, x1, z1] of UNPAVE) for (let z = z0 + c * 0.5; z < z1; z += c) for (let x = x0 + c * 0.5; x < x1; x += c) {
+    const i = Math.floor((x - P.x0) / c), j = Math.floor((z - P.z0) / c);
+    if (i >= 0 && j >= 0 && i < P.nx && j < P.nz) d[j * P.nx + i] = 0;
+  }
   // the stadium: an asphalt track ring around a snowed-over infield
   {
     const R = STADIUM.r0 + STADIUM.lanes * STADIUM.lane + 0.6, ext = STADIUM.half + R;

@@ -26,6 +26,18 @@ updating it and pushing.** Local sessions: `git pull` first.
   pixel-fine wire into colour. It now moves only the smooth part of the picture.
   The tape look keeps the raw split.
 - Chromebook and High were checked, with no console errors.
+- The last of the list, also against NAIP:
+  - Beech St has one walk along the school, set back about 11 m from the road's
+    centre behind a grass strip, and none on the house side.
+  - The south lot ends at its last row: grass to the walk, and a grass corner west
+    of the row (`UNPAVE` in campusTrace.js, applied in MapData).
+  - The east walk of the front lot is now a raised concrete walk, with yellow pads
+    where it and the loop's north walk meet the exit lane.
+  - The big planted bed in the loop is its real length (about 20 m).
+  - `slab()` tops follow the ground (split to 3 m), so long walks don't float or
+    sink.
+  - The practice field behind the middle school has no light towers; only the
+    stadium does.
 
 ## Earlier (2026-12-06): a real loading screen
 - The game used to sit on a still "place and date" line while the town built. Now
