@@ -72,6 +72,14 @@ export const ELEM_PLAY = [
   { kind: 'swings', x: -294, z: -274 }, { kind: 'swings', x: -295.5, z: -259 }, { kind: 'swings', x: -345.6, z: -266 },
 ];
 
+// The high school's exterior doors: where a walk meets the wall in the NAIP aerial
+// (school.js doorAt snaps each to the nearest wall). The main entrance is its own.
+export const HS_DOORS = [
+  { x: -285, z: -113 }, { x: -288, z: -95 }, { x: -319, z: -107 }, { x: -311, z: -71 },
+  { x: -241, z: -61 }, { x: -236, z: -69 }, { x: -164, z: -112 }, { x: -157, z: -125 },
+  { x: -205, z: -157 }, { x: -201, z: -176 }, { x: -254, z: -203 },
+];
+
 // Ground built over after the 2016 lidar (the new high school's front, the
 // stadium and the service drive): no measured or seeded tree stands here.
 export function campusClear(x, z) {

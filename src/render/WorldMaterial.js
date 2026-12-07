@@ -3,6 +3,11 @@ import { NOISE, LIGHT_PARS, SURFACES } from './shaders/common.js';
 import { ROOMS } from './shaders/rooms.js';
 import { SURFACE_TEX } from './shaders/surfaceTex.js';
 import { FENCE } from './shaders/fence.js';
+import { WEATHER } from './shaders/weather.js';
+
+// How worn the buildings look (shaders/weather.js): streaks, stains, rust, flaking
+// paint, frost. One value for every world material; dev can change it live.
+export const wearUniform = { value: 0.8 };
 import { surfaceTexUniform, surfaceTexMix } from './SurfaceTextures.js';
 
 // One shader for everything opaque: static world, instanced trees, skinned
@@ -98,6 +103,7 @@ ${LIGHT_PARS}
 ${SURFACES}
 ${ROOMS}
 ${FENCE}
+${WEATHER}
 #if SNOW_DETAIL >= 1 && !defined(TERRAIN) && !defined(MAPPED)
 #define SURF_TEX
 ${SURFACE_TEX}
@@ -312,6 +318,9 @@ void main() {
 #endif
   vec3 albedo = vColor * uTint * detail;
 #endif
+#ifndef TERRAIN
+  weathering(vSurf.y, vWorldPos, N, dist, albedo);
+#endif
   float snow = snowCover(vSurf.y, vWorldPos, N);
   float wet = 0.0, berm = 0.0;
   bool road = vSurf.y > 1.55 && vSurf.y < 2.45 && N.y > 0.5 && uSnow > 0.0;
@@ -365,6 +374,7 @@ void main() {
     if (uMoonShadow >= 0.0) spec *= moonShadow(vWorldPos, N);
 #endif
     col = col * (1.0 - F) + (env + uMoonCol * spec) * F;
+    col = frostGlass(vWorldPos, N, col, directLight(vWorldPos, N), dist, uSnow * uWear);
   } else if (vSurf.x > 0.0) col += vColor * vSurf.x * uEmissiveBoost * (1.0 - blackout(vWorldPos));
 #endif
 #if SNOW_DETAIL >= 1
@@ -394,6 +404,7 @@ export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.Fron
       uForestDist: forestDist ?? { value: 600 },
       uSurfTex: surfaceTexUniform,
       uSurfTexMix: surfaceTexMix,
+      uWear: wearUniform,
       ...(map ? { uMap: { value: map } } : {}),
       ...(terrain && pave ? { uPave: { value: pave.texture }, uPaveRect: { value: pave.rect } } : {}),
     },

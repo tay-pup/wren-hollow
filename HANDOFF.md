@@ -1,20 +1,34 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, newest (the school campus: Wren Hollow High, its lots, the stadium, the bus garage).*
+*Last updated 2026-12-06, newest (the high school re-massed against the aerial and Street View; winter wear).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Newest (2026-12-06): the school campus, recognisable from every angle
+## Newest (2026-12-06): the high school re-massed; wear and winter on buildings
+- The owner said the high school top view did not match Google and the layering was
+  wrong. It was re-checked with an orthographic top view and the NAIP photo laid over
+  it (helpers in `tools/map/source/aerial/setup.js`, gitignored, with the aerials).
+  The old PAC and 16.5 m stage house north of the commons were not there and are gone.
+  The commons is now set back behind a curved two-storey brick band running both ways
+  from the tower. The stage block behind it is as tall as the commons. A two-storey
+  classroom block sits by the diagonal wing. All of it is in SCHOOLS.md.
+- The tower reads **FHS** (the owner's call), about 14 m to the cap, the letters 2.2 m.
+- `render/shaders/weather.js`: wall streaks, stains, rust, paint chips and frost on
+  glass. School roofs hold snow; icicles on parapets, eaves and door canopies.
+- Sidewalks along 6th Ave and Beech St by the school; yellow ramp pads at the walk.
+- Chromebook and High tiers checked, no console errors.
+
+## Earlier (2026-12-06): the school campus, recognisable from every angle
 The owner wants the schools to be recognisable to a local from any angle: the
 lots, cars, sidewalks, entrance, back, bus depot, drop-off loop, the open back field
 with its fence, the ball fields between the middle and high school. It's a tall
 school. Full write-up: `docs/world/SCHOOLS.md`.
 - **High school**: `world/builders/school.js`. Brick wings on the OSM outline, the
-  commons with its blue clerestory band, the gym, the PAC and the stage house. The
-  entrance has a buff stone tower lettered WHHS with a pointed cap, a glass lobby, a
+  commons with its blue clerestory band, the gym and the stage block. The
+  entrance has a buff stone tower lettered FHS, a glass lobby, a
   canopy, three flags and a sign.
 - **Campus**: `world/regions/campus.js`, `builders/campus_props.js`, and
   `regions/campusTrace.js` (traced from public-domain NAIP aerials).

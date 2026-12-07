@@ -3,7 +3,7 @@
 The campus off 6th Ave and Pontaluna Rd, built so a local recognises it from any
 angle (owner, 2026-12-06): the high school, the middle school and Edgewood Elementary,
 their lots, the bus yard and garage, the stadium and the ball fields. No real names or
-logos: the high school is **Wren Hollow High**; the tower reads **WHHS**.
+logos: the high school is **Wren Hollow High**; the tower reads **FHS** (the owner's call, 2026-12-06: plain letters as on the real tower).
 
 ## Sources (and what each is allowed to be)
 - **OpenStreetMap** (ODbL, "© OpenStreetMap contributors"): building outlines, the
@@ -22,7 +22,7 @@ logos: the high school is **Wren Hollow High**; the tower reads **WHHS**.
 ## What's where (game metres; x east, z south, origin 211 5th Ave)
 | Piece | Code | Notes |
 |---|---|---|
-| High school | `builders/school.js` `buildHighSchool` | One-storey brick wings on the OSM outline; the two-storey commons with the blue clerestory band; the gym (brick, a thin blue band); the auxiliary gym, the performing arts centre and the stage house. The entrance faces the drop-off loop: a buff stone tower with a pointed cap and WHHS down its face, a glass lobby, a blue canopy, three flags and a sign. |
+| High school | `builders/school.js` `buildHighSchool` | One-storey brick wings on the OSM outline (tan along Beech St). The middle is layered as the aerial shadows and the 6th Ave Street View show: the commons (11.5 m, brick under a blue clerestory storey) set back behind a curved two-storey brick band that runs both ways from the tower; the stage block behind it (as tall, five smoke hatches); a two-storey classroom block beside the diagonal corridor wing; the 7 m east block. South: the tall tan gym, the gable block with its glass entrance, the loading dock. The entrance: a buff stone tower about 14 m to the cap, FHS in big dark letters down its east face, a crest, the glass bay and blue box canopy, three flags and a sign. |
 | Front lot | `regions/campus.js`, `campusTrace.js` | Paved in `MapData.paveCampus`. Islands are curbed snow beds with young maples. Stalls run every 2.75 m along the traced aisles, rows parallel to the diagonal walk. |
 | Lot lights | `campus_props.js` `buildLotLight` | 9.5 m poles. On at night as security lighting (the buildings are dark). By day the lens is unlit, like the street lamps. |
 | Stadium | `campusTrace.js` `STADIUM`, `campus.js` | A standard 400 m asphalt track with eight lanes around the OSM football pitch; a snowed-over infield; home stands with a press box; four light towers; goalposts. |
@@ -42,7 +42,20 @@ logos: the high school is **Wren Hollow High**; the tower reads **WHHS**.
 - Edgewood and the middle school from Pontaluna, against their Street Views.
 - The front lot at night.
 
+- The whole high school from straight above (an orthographic top view with the NAIP
+  photo laid over it), then its massing against the 6th Ave Street View by angle: the
+  blue ends at the same bearings as in the photo.
+
+## Winter and wear (`render/shaders/weather.js`)
+- Walls: water streaks under every ledge, dull patches, rust on steel, flaking paint on
+  siding and planks. Walls only; `wearUniform` (0..1) scales it.
+- Glass: frost blooms, close up only (far panes stay dark).
+- Flat school roofs are a membrane (metal surface), so they hold their snow; icicles
+  hang from every parapet, the gable eaves and the door canopies (seeded by position).
+
 ## Still to do
+- The yellow ramp pads are only at the ends of the front walk; the lot entrances and
+  the drop-off crossings still need theirs.
 - The middle school's back (practice field, a shed) and its west-front playground (a
   blue-green play surface) haven't been checked from the ground yet.
 - Edgewood's shed pad and its round sand bed (tetherball?).

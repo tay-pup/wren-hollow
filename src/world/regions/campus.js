@@ -1,7 +1,7 @@
 import { RNG } from '../../core/rng.js';
 import { SURF } from '../../render/GeometryBuilder.js';
 import { buildHighSchool, buildBusGarage, buildElementary, buildMiddleSchool } from '../builders/school.js';
-import { FRONT_PAVE, FRONT_ISLANDS, FRONT_WALK, FRONT_AISLES, FRONT_LOT_NORTH, STADIUM, BACK_FENCE, ELEM_PLAY } from './campusTrace.js';
+import { FRONT_PAVE, FRONT_ISLANDS, FRONT_WALK, FRONT_AISLES, FRONT_LOT_NORTH, STADIUM, BACK_FENCE, ELEM_PLAY, HS_DOORS } from './campusTrace.js';
 import { buildCar } from '../builders/props.js';
 import {
   buildChainFence, buildSchoolBus, buildBleachers, buildGoalpost, buildSoccerGoal,
@@ -46,13 +46,29 @@ export function campusBuilding(b) {
   return null;
 }
 
+// Small footprints (the 2016-era import, src 1) standing on or against a school's
+// outline: old portables and pieces of the demolished building that the aerial shows
+// as school roof or lot now. schools: the outlines campusBuilding() kept.
+export function onSchool(b, schools) {
+  if (b.src !== 1 || b.area > 600) return false;
+  for (const p of schools) {
+    if (inside(p, b.cx, b.cz)) return true;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [ax, az] = p[j], [bx, bz] = p[i], dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((b.cx - ax) * dx + (b.cz - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(b.cx - ax - dx * t, b.cz - az - dz * t) < 10) return true;
+    }
+  }
+  return false;
+}
+
 export function buildSchoolBuilding(world, b, ctx, kind = 'hs') {
   let y = Infinity;
   for (const [px, pz] of b.pts) y = Math.min(y, world.heightAt(px, pz));
   if (kind === 'garage') buildBusGarage(world.cell(b.cx, b.cz), b.pts, y, ctx);
   else if (kind === 'middle') buildMiddleSchool(world.cell(b.cx, b.cz), b.pts, y, new RNG(360), ctx);
   else if (kind === 'elem' || kind === 'elem_west') buildElementary(world.cell(b.cx, b.cz), b.pts, y, new RNG(kind === 'elem' ? 358 : 359), ctx, kind === 'elem' ? 'main' : 'west');
-  else buildHighSchool(world.cell(b.cx, b.cz), b.pts, y, new RNG(357), ctx);
+  else buildHighSchool(world.cell(b.cx, b.cz), b.pts, y, new RNG(357), { ...ctx, H: (x, z) => world.heightAt(x, z), doors: HS_DOORS });
 }
 
 function inside(pts, x, z) {
@@ -369,6 +385,15 @@ export function buildCampus(world, ctx, campus) {
         const ex = nx * hw * sd, ez = nz * hw * sd;
         wb.quadOut([ax + ex, ya - 0.3, az + ez], [bx + ex, yb - 0.3, bz + ez], [bx + ex, yb, bz + ez], [ax + ex, ya, az + ez], [nx * sd, 0, nz * sd]);
       }
+    }
+    // curb ramps at both ends, each with its yellow truncated-dome pad (Street View:
+    // every ramp on the campus has one, bright safety yellow, about 0.9 m deep)
+    for (const [px, pz, s] of [[p0[0], p0[1], 1], [p1[0], p1[1], -1]]) {
+      const cx = px + ux * s * 0.6, cz = pz + uz * s * 0.6, y = H(cx, cz) + 0.155, wb = cell(cx, cz);
+      wb.paint('#d8b21e', SURF.concrete, 0);   // concrete: shovelled like the walk
+      const a = 0.45, b = hw - 0.3;
+      wb.quadOut([cx - ux * a - nx * b, y, cz - uz * a - nz * b], [cx + ux * a - nx * b, y, cz + uz * a - nz * b],
+        [cx + ux * a + nx * b, y, cz + uz * a + nz * b], [cx - ux * a + nx * b, y, cz - uz * a + nz * b], [0, 1, 0]);
     }
   }
   // light poles along the front walk

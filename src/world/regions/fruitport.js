@@ -11,7 +11,7 @@ import { MODELS, bakeModel, placeModel } from '../Models.js';
 import { toLocal } from '../wings.js';
 import { makeBareTree, makeShrub, makePine, makeSnag } from '../builders/trees.js';
 import { isForest, isDeveloped } from '../MapData.js';
-import { campusBuilding, buildSchoolBuilding, buildCampus } from './campus.js';
+import { campusBuilding, buildSchoolBuilding, buildCampus, onSchool } from './campus.js';
 import { campusClear } from './campusTrace.js';
 
 // Wren Hollow on Fruitport Township's real map (docs/world/CITY.md, 2026-12-06).
@@ -231,7 +231,10 @@ export function buildFruitport(world, ctx) {
     // sidewalks along streets in the built-up village
     if ((r.kind === 'street' || r.kind === 'main') && dmin < R.lamps * 1.4 && r.sidewalk !== 'none') {
       const mid = r.pts[r.pts.length >> 1];
-      if (isDeveloped(map.coverAt(mid[0], mid[1]))) {
+      // (and the streets round the high school: 6th Ave and Beech St have walks, though the
+      // land cover there reads as fields)
+      const bySchool = map.campus && r.pts.some(([x, z]) => x > -360 && x < -120 && z > -250 && z < 40);
+      if (bySchool || isDeveloped(map.coverAt(mid[0], mid[1]))) {
         const onOther = (x, z) => map.nearestRoad(x, z, { exclude: r, kinds: ['street', 'main', 'highway', 'ramp'] }, near).d < 1.2;
         for (const side of [-1, 1]) {
           const o0 = side * (r.half + 1.4), o1 = side * (r.half + 2.9);
@@ -347,13 +350,14 @@ export function buildFruitport(world, ctx) {
   // ---- buildings -----------------------------------------------------------------------
   const built = new Map();
   let full = 0, simple = 0;
+  const schools = map.campus ? B.filter((b) => { const k = campusBuilding(b); return k && k !== 'drop'; }).map((b) => b.pts) : [];
   for (const b of B) {
     const d0 = Math.hypot(b.cx, b.cz);
     if (d0 > R.block && !story.has(b)) continue;
     if (b.area < 12 || underModel.has(b)) continue;
     // the school campus: the high school has its own builder; old outlines are dropped
     const campusKind = map.campus ? campusBuilding(b) : null;
-    if (campusKind === 'drop') continue;
+    if (campusKind === 'drop' || (!campusKind && schools.length && onSchool(b, schools))) continue;
     if (campusKind && campusKind !== 'drop') { buildSchoolBuilding(world, b, { ...ctx, group: groupOf(b.cx, b.cz) }, campusKind); simple++; continue; }
     const rot = Math.PI / 2 - b.face;                    // the front (local +z) points at the street
     const y = Math.min(world.heightAt(b.cx, b.cz), world.heightAt(b.cx + 3, b.cz), world.heightAt(b.cx - 3, b.cz), world.heightAt(b.cx, b.cz + 3), world.heightAt(b.cx, b.cz - 3));

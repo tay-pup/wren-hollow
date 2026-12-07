@@ -14,14 +14,16 @@ import { SURF } from '../../render/GeometryBuilder.js';
 //   - the tall commons block behind the entrance: brick below, blue metal panels
 //     above with a long ribbon of clerestory windows
 //   - the gym blocks: brick, blue band at the top
-//   - the Performing Arts Center's stage house, the tallest thing on the campus
-//   - the entrance: a stone tower lettered WHHS, a two-storey glass lobby under a
+//   - the stage block behind the commons (five smoke hatches), as tall as the commons,
+//     and a two-storey classroom block beside it, layered as the aerial's shadows show
+//   - the entrance: a stone tower lettered FHS, a two-storey glass lobby under a
 //     blue canopy, three flagpoles (the US and Michigan flags and a school flag)
 //   - rooftop units, vents and ducts on every flat roof (what you see from the hill)
 //
 // Everything is in game metres (x east, z south). The outline comes from the map.
 
 const BRICK = '#7d5f4b', BRICK_DARK = '#664c3c', STONE = '#cdbf9f', COPING = '#bcae90';
+const TAN = '#a98b6c';           // the lighter brick of the south parts (W Beech St)
 const BLUE = '#1f4f9a', BLUE_DARK = '#173d78', ROOF = '#3d3e40', METAL = '#8d9196';
 
 function signedArea(pts) {
@@ -37,13 +39,16 @@ export function rect(cx, cz, w, d, rot = 0) {
   return out;
 }
 
-// Walk the outline's edges: fn(ax, az, bx, bz, L, ux, uz, out[3])
+// Walk the outline's edges: fn(ax, az, bx, bz, L, ux, uz, out[3]). While edgeOnly is
+// set, only edges whose midpoint passes it are walked (one outline, several facades).
+let edgeOnly = null;
 function edges(pts, fn) {
   const sign = signedArea(pts) > 0 ? 1 : -1, n = pts.length;
   for (let i = 0; i < n; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
     const ex = bx - ax, ez = bz - az, L = Math.hypot(ex, ez);
     if (L < 0.05) continue;
+    if (edgeOnly && !edgeOnly((ax + bx) / 2, (az + bz) / 2)) continue;
     const ux = ex / L, uz = ez / L;
     fn(ax, az, bx, bz, L, ux, uz, [uz * sign, 0, -ux * sign]);
   }
@@ -123,6 +128,28 @@ function pilasters(b, pts, y0, y1, every) {
   });
 }
 
+// Icicles along a drip edge (a to b at height y, hanging o-ward of it): thin pale
+// cones in uneven clusters, longest where meltwater runs off a corner. Seeded by
+// position (a hash, not an rng), so the same wall always grows the same icicles.
+function hash2(x, z) { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); }
+function icicleLine(b, ax, az, bx, bz, y, ox, oz, every = 0.42) {
+  const L = Math.hypot(bx - ax, bz - az);
+  if (L < 1) return;
+  const ux = (bx - ax) / L, uz = (bz - az) / L;
+  b.paint("#dce5ec", SURF.snow, 0);
+  for (let t = every * 0.5; t < L; t += every) {
+    const x = ax + ux * t, z = az + uz * t;
+    if (hash2(Math.floor(x / 3.1) + 0.3, Math.floor(z / 3.1) + 0.7) < 0.5) continue;   // bare stretches
+    const h = hash2(x, z);
+    if (h < 0.2) continue;
+    const len = 0.1 + h * h * 0.85, r = 0.025 + 0.035 * h;
+    b.cylinder(x + ox * 0.1, y - len, z + oz * 0.1, 0, r, len, 4, { top: false });
+  }
+}
+function icicles(b, pts, y) {
+  edges(pts, (ax, az, bx, bz, L, ux, uz, o) => icicleLine(b, ax, az, bx, bz, y, o[0], o[2]));
+}
+
 // Wall slabs along an outline (the player walks round the building, not into it)
 function walls(pts, y0, y1, ctx) {
   edges(pts, (ax, az, bx, bz, L) => ctx.colliders.addOBox((ax + bx) / 2, (az + bz) / 2, L, 0.6, Math.atan2(-(bz - az), bx - ax), y0, y1, 'building'));
@@ -144,7 +171,8 @@ function block(b, pts, y, h, { body = BRICK, bodySurf = SURF.brick, top = null, 
   }
   if (win) windows(b, pts, y + 1.0, win.h, win.w, win.spacing, win.skip);
   parapet(b, pts, y + h, 0.7, top || body, top ? SURF.metal : bodySurf);
-  flat(b, pts, y + h, ROOF);
+  flat(b, pts, y + h, ROOF, SURF.metal);   // a membrane roof: holds its snow (concrete reads as shovelled)
+  icicles(b, pts, y + h + 0.66);
 }
 
 // Rooftop units, exhaust vents and ducts over a roof (seeded)
@@ -183,13 +211,14 @@ function rooftop(b, pts, y, rng, count) {
 
 // 5 x 7 letters for the tower (W, H, S), stacked top to bottom
 const GLYPH = {
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
   W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'],
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
   S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
 };
 
-function letters(b, text, x, y, z, ux, uz, ox, oz, px) {
-  b.paint('#d8ccb0', SURF.concrete, 0);
+function letters(b, text, x, y, z, ux, uz, ox, oz, px, color = '#d8ccb0') {
+  b.paint(color, SURF.metal, 0);
   let row = 0;
   for (const ch of text) {
     const g = GLYPH[ch];
@@ -204,107 +233,278 @@ function letters(b, text, x, y, z, ux, uz, ox, oz, px) {
   }
 }
 
-function flagpole(b, x, y, z, h, colors, ctx) {
+// dir: the way the flag flies (unit x, z); it should read face-on from the street
+function flagpole(b, x, y, z, h, colors, ctx, dir = [0, -1]) {
   b.paint('#c9ccce', SURF.metal, 0);
   b.cylinder(x, y, z, 0.09, 0.05, h, 8);
   b.cylinder(x, y + h, z, 0.1, 0.1, 0.1, 8);
-  // the flag hangs limp in the cold, a long narrow drape off the top
-  const fw = 2.4, fh = 2.7;
+  // the flag: about 1.8 x 1.4 m, stiff in the wind
+  const fw = 2.4, fh = 1.4;
   for (let i = 0; i < colors.length; i++) {
     const a = (i / colors.length) * fh, c = ((i + 1) / colors.length) * fh;
     b.paint(colors[i], SURF.plain, 0);
-    b.quad([x + 0.08, y + h - 0.2 - c, z + 0.02], [x + 0.08 + fw * 0.75, y + h - 0.2 - c, z + 0.12], [x + 0.08 + fw * 0.75, y + h - 0.2 - a, z + 0.12], [x + 0.08, y + h - 0.2 - a, z + 0.02]);
-    b.quad([x + 0.08 + fw * 0.75, y + h - 0.2 - c, z + 0.12], [x + 0.08, y + h - 0.2 - c, z + 0.02], [x + 0.08, y + h - 0.2 - a, z + 0.02], [x + 0.08 + fw * 0.75, y + h - 0.2 - a, z + 0.12]);
+    const p0 = [x + dir[0] * 0.08 - dir[1] * 0.02, z + dir[1] * 0.08 + dir[0] * 0.02];
+    const p1 = [p0[0] + dir[0] * fw * 0.75 - dir[1] * 0.1, p0[1] + dir[1] * fw * 0.75 + dir[0] * 0.1];
+    b.quad([p0[0], y + h - 0.2 - c, p0[1]], [p1[0], y + h - 0.2 - c, p1[1]], [p1[0], y + h - 0.2 - a, p1[1]], [p0[0], y + h - 0.2 - a, p0[1]]);
+    b.quad([p1[0], y + h - 0.2 - c, p1[1]], [p0[0], y + h - 0.2 - c, p0[1]], [p0[0], y + h - 0.2 - a, p0[1]], [p1[0], y + h - 0.2 - a, p1[1]]);
   }
   ctx.colliders.addCircle(x, z, 0.12, y, y + h, 'pole');
 }
 
-// pts: the real outline; y: ground; rng; ctx: { colliders, lights }
+// A gable roof over a w x d rectangle (axis-aligned), its ridge running north-south
+// (along z), with brick gable ends
+function gable(b, cx, cz, w, d, y0, y1, wall, roof) {
+  const x0 = cx - w / 2 - 0.4, x1 = cx + w / 2 + 0.4, z0 = cz - d / 2 - 0.4, z1 = cz + d / 2 + 0.4;
+  const s = (y1 - y0) / (w / 2);
+  b.paint(roof, SURF.metal, 0);
+  b.quadOut([x0, y0, z0], [x0, y0, z1], [cx, y1, z1], [cx, y1, z0], [-s, 1, 0]);
+  b.quadOut([x1, y0, z1], [x1, y0, z0], [cx, y1, z0], [cx, y1, z1], [s, 1, 0]);
+  icicleLine(b, x0, z0, x0, z1, y0, -1, 0);
+  icicleLine(b, x1, z0, x1, z1, y0, 1, 0);
+  b.paint(wall, SURF.brick, 0);
+  for (const [z, n] of [[cz - d / 2, -1], [cz + d / 2, 1]]) {
+    const t = [[cx - w / 2, y0 - 0.7, z], [cx + w / 2, y0 - 0.7, z], [cx, y1 - 0.2, z]];
+    if (n > 0) b.tri(t[0], t[1], t[2]); else b.tri(t[1], t[0], t[2]);
+    if (n > 0) b.tri(t[1], t[0], t[2]); else b.tri(t[0], t[1], t[2]);
+  }
+}
+
+// A concrete walk all round an outline: a slab w metres wide just outside each wall,
+// following the ground (H), a curb's height up.
+function apron(b, pts, H, w) {
+  b.paint('#b9b8b2', SURF.concrete, 0);
+  edges(pts, (ax, az, bx, bz, L, ux, uz, o) => {
+    const n = Math.max(1, Math.ceil(L / 6));
+    for (let k = 0; k < n; k++) {
+      const t0 = (k / n) * L, t1 = ((k + 1) / n) * L;
+      const p0 = [ax + ux * t0, az + uz * t0], p1 = [ax + ux * t1, az + uz * t1];
+      const q0 = [p0[0] + o[0] * w, p0[1] + o[2] * w], q1 = [p1[0] + o[0] * w, p1[1] + o[2] * w];
+      const y0 = H(q0[0], q0[1]) + 0.12, y1 = H(q1[0], q1[1]) + 0.12;
+      b.quadOut([p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [q1[0], y1, q1[1]], [q0[0], y0, q0[1]], [0, 1, 0]);
+      b.quadOut([q0[0], y0 - 0.3, q0[1]], [q1[0], y1 - 0.3, q1[1]], [q1[0], y1, q1[1]], [q0[0], y0, q0[1]], o);
+    }
+  });
+}
+
+// An exterior door pair where a walk meets the wall (d: {x, z} near the wall): two
+// steel doors in a frame, a little flat canopy and a wall light that stays on at night.
+function doorAt(b, pts, d, ctx) {
+  let best = null;
+  edges(pts, (ax, az, bx, bz, L, ux, uz, o) => {
+    const t = Math.max(1.4, Math.min(L - 1.4, (d.x - ax) * ux + (d.z - az) * uz));
+    const px = ax + ux * t, pz = az + uz * t, dd = Math.hypot(d.x - px, d.z - pz);
+    if (L > 3 && (!best || dd < best.dd)) best = { dd, px, pz, ux, uz, o };
+  });
+  if (!best) return;
+  const { px, pz, ux, uz, o } = best, y = ctx.H(px + o[0], pz + o[2]);
+  b.push(); b.translate(px + o[0] * 0.04, 0, pz + o[2] * 0.04); b.rotateY(Math.atan2(o[0], o[2]));
+  b.paint('#4a5056', SURF.metal, 0);
+  b.box(0, y + 1.25, 0, 2.3, 2.5, 0.1);                         // the frame
+  b.paint(d.color || '#6b7a86', SURF.metal, 0);
+  for (const e of [-0.5, 0.5]) b.box(e, y + 1.1, 0.05, 0.92, 2.15, 0.06);
+  b.paint('#0c0e15', SURF.glass, 0);
+  for (const e of [-0.5, 0.5]) b.box(e, y + 1.75, 0.09, 0.3, 0.5, 0.02);   // the little wired-glass lites
+  b.paint('#c9ccce', SURF.metal, 0);
+  b.box(0, y + 2.75, 0.55, 2.8, 0.12, 1.1);                    // the canopy
+  icicleLine(b, -1.35, 1.1, 1.35, 1.1, y + 2.69, 0, 0, 0.3);
+  b.paint('#d9d6cc', SURF.plain, 0);
+  b.box(0, y + 3.05, 0.12, 0.3, 0.2, 0.14);                     // the wall light (its lamp's halo lights it)
+  b.pop();
+  ctx.lights.addLamp({
+    position: new THREE.Vector3(px + o[0] * 0.5, y + 2.9, pz + o[2] * 0.5), color: '#ffd9a6', intensity: 6, range: 8,
+    outer: 1.2, inner: 0.6, cone: true, halo: 0.6, kind: 'street', group: ctx.group,
+  });
+}
+
+// pts: the real outline; y: ground; rng; ctx: { colliders, lights, H, doors }
 export function buildHighSchool(b, pts, y, rng, ctx) {
   // The tower and lobby face the drop-off loop (east, onto 6th Ave)
-  const T = { x: -214, z: -84 };
+  const T = { x: -222, z: -91.6 };
   const near = (x, z, r) => Math.hypot(x - T.x, z - T.z) < r;
 
-  // 1. one-storey classroom wings on the real outline
-  block(b, pts, y, 5.3, { win: { h: 2.2, w: 3.2, spacing: 4.2, skip: (x, z) => near(x, z, 9) } });
-  pilasters(b, pts, y + 0.9, y + 5.3, 8.4);
-  rooftop(b, pts, y + 5.3, rng, 26);
+  // 1. the classroom wings on the real outline
+  // (Street View: one tall storey, about 6 m, with tall two-tier windows; warm brown
+  // brick on the front and north, the lighter tan along the south, W Beech St). Walls
+  // inside the south-west gable block and the aux gym are left to those.
+  const inRect = (x, z, r, m = 1.2) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
+  const own = [[-335.9, -294.5, -58, -9.6], [-294, -258, -55, -9]];
+  for (const south of [false, true]) {
+    edgeOnly = (x, z) => (z > -60) === south && !own.some((r) => inRect(x, z, r));
+    block(b, pts, y, 6.0, { body: south ? TAN : BRICK, win: { h: 3.3, w: 3.0, spacing: 4.2, skip: (x, z) => near(x, z, 9) } });
+    windows(b, pts, y + 3.05, 0.08, 3.0, 4.2, (x, z) => near(x, z, 9));   // the transom bar across each
+    pilasters(b, pts, y + 0.9, y + 6.0, 8.4);
+  }
+  edgeOnly = null;
+  rooftop(b, pts, y + 6.0, rng, 26);
   walls(pts, y - 2, y + 8, ctx);
 
-  // 2. the commons behind the entrance: brick with blue panels and clerestory
-  const commons = [[-246, -172], [-205, -166], [-203, -122], [-226, -104], [-246, -110]];
-  block(b, commons, y, 11.8, { top: BLUE, topH: 5.0, clerestory: true });
-  rooftop(b, commons, y + 11.8, rng, 6);
+  // 2. the middle of the building, layered as the 2022 aerial shows it (shadows fall
+  // north-west there, so a taller mass leaves a dark band on the roof beside it):
+  //  - the stage block, as tall as the commons (from 6th Ave nothing shows above the
+  //    blue east of it, so it is no taller), blue fascia and five smoke hatches in a
+  //    row at its north end (the stage), behind the commons;
+  //  - a two-storey classroom block (about 10 m) between it and the long diagonal
+  //    corridor wing, whose north-west wall throws the long wedge of shadow;
+  //  - the commons in front: a two-storey brick base with two rows of windows, a white
+  //    trim line, then the blue upper storey with its clerestory (Street View; about
+  //    11.5 m, the brick about 7.7), its front the curve onto the drop-off loop.
+  const tall = [[-242, -172], [-207.5, -172], [-207.5, -136], [-242, -136]];
+  block(b, tall, y, 11.8, { top: BLUE, topH: 4.2, trim: "#d6d9db" });
+  band(b, tall, y + 11.5, y + 11.8, "#e3e5e6", SURF.metal, 0.1);
+  b.paint("#c9cdd0", SURF.metal, 0);
+  for (let k = 0; k < 5; k++) b.block(-233.5 + k * 3.2, y + 11.8, -167.5, 1.9, 0.5, 1.4);   // the smoke hatches
+  walls(tall, y - 2, y + 12.5, ctx);
+  const mid = [[-276, -139], [-246.5, -171], [-242, -171], [-242, -131], [-266, -131]];
+  block(b, mid, y, 10.0, { win: { h: 1.8, w: 2.2, spacing: 3.6 } });
+  windows(b, mid, y + 5.2, 1.8, 2.2, 3.6);
+  rooftop(b, mid, y + 10.0, rng, 4);
+  walls(mid, y - 2, y + 11, ctx);
+  // The commons is set back behind a curved two-storey band of brick that runs both
+  // ways from the tower (the aerial: the band steps down from the commons along a
+  // sunlit arc; Street View from 6th Ave: brick base, blue above, the blue ending at
+  // bearing 295 from the pano, which is the commons corner at (-257.6, -85.5)).
+  const commons = [[-242, -136], [-207.5, -136], [-205.7, -118.5], [-216.1, -113.6], [-226.5, -107.5], [-237.4, -97.1],
+    [-247, -85], [-257.6, -85.5], [-257.6, -131], [-242, -131]];
+  block(b, commons, y, 11.5, { top: BLUE, topH: 3.8, trim: "#d6d9db", clerestory: true });
+  band(b, commons, y + 7.55, y + 7.95, "#e3e5e6", SURF.metal, 0.12);   // white trim under the blue
+  band(b, commons, y + 11.2, y + 11.5, "#e3e5e6", SURF.metal, 0.1);    // and the coping
+  rooftop(b, commons, y + 11.5, rng, 5);
+  walls(commons, y - 2, y + 12, ctx);
+  const front = [[-202.5, -117], [-210.2, -102.4], [-218, -95], [-226, -84], [-233, -73.3], [-235.5, -70],
+    [-247, -85], [-237.4, -97.1], [-226.5, -107.5], [-216.1, -113.6], [-205.7, -118.5]];
+  edgeOnly = (x, z) => !near(x, z, 4.5);   // the tower stands in the band
+  block(b, front, y, 7.7, { win: { h: 2.4, w: 1.2, spacing: 1.5, skip: (x, z) => near(x, z, 6) || Math.hypot(x + 214, z + 99) < 6 } });
+  windows(b, front, y + 4.3, 2.4, 1.2, 1.5, (x, z) => near(x, z, 6) || Math.hypot(x + 214, z + 99) < 6);
+  edgeOnly = null;
+  walls(front, y - 2, y + 8.5, ctx);
 
-  // 3. the main gym (east block) and the auxiliary gym (south): brick, blue top band
+  // 3. the east block (the photos: one tall storey of brick, about 7 m, stone caps,
+  // small paired windows) and the auxiliary gym (south)
   const gym = rect(-180.5, -134, 42, 41);
-  block(b, gym, y, 9.6, { top: BLUE, topH: 1.5, win: { h: 2.2, w: 3.2, spacing: 5.6 } });
-  pilasters(b, gym, y + 0.9, y + 8.1, 6);
-  rooftop(b, gym, y + 9.6, rng, 5);
-  const aux = rect(-275.5, -38.5, 29, 31);
-  block(b, aux, y, 9.4, { top: BLUE, topH: 1.4 });
-  rooftop(b, aux, y + 9.4, rng, 3);
+  block(b, gym, y, 7.0, { win: { h: 1.6, w: 2.4, spacing: 7.0 } });
+  band(b, gym, y + 6.55, y + 7.0, STONE, SURF.concrete, 0.08);
+  pilasters(b, gym, y + 0.9, y + 6.4, 7);
+  rooftop(b, gym, y + 7.0, rng, 5);
+  walls(gym, y - 2, y + 8, ctx);
+  // the gym from W Beech St (the south-west block, flat roof): a tall plain box of
+  // lighter tan brick, no windows, no blue, a stone coping
+  const aux = [[-335.9, -58], [-294.5, -58], [-294.5, -9.6], [-335.9, -9.6]];
+  block(b, aux, y, 11.0, { body: TAN });
+  band(b, aux, y + 10.6, y + 11.0, STONE, SURF.concrete, 0.08);
+  rooftop(b, aux, y + 11.0, rng, 3);
+  walls(aux, y - 2, y + 12, ctx);
 
-  // 4. the Performing Arts Center: house and the tall stage house behind it
-  const pac = rect(-226, -169, 40, 16);
-  block(b, pac, y, 10.5, { top: BLUE, topH: 3.0 });
-  const stage = rect(-225, -189, 26, 22);
-  block(b, stage, y, 16.5, { top: BLUE, topH: 5.5 });
+  // east of it (the dark roof in the aerial): tan brick under a low gable roof, the
+  // ridge running north-south, its gable end to the Beech St lot with a glass
+  // entrance under it
+  const sw = { cx: -276, cz: -32, w: 36, d: 46 }, eave = 6.0, ridge = 9.8;
+  const swr = rect(sw.cx, sw.cz, sw.w, sw.d);
+  block(b, swr, y, eave, { body: TAN, win: { h: 2.4, w: 2.8, spacing: 5.0, skip: (x, z) => z > sw.cz + sw.d / 2 - 0.5 && Math.abs(x - sw.cx) < 6 } });
+  walls(swr, y - 2, y + ridge, ctx);
+  gable(b, sw.cx, sw.cz, sw.w, sw.d, y + eave + 0.7, y + ridge, TAN, '#4b4f53');
+  {
+    const z = sw.cz + sw.d / 2 + 0.06, x0 = sw.cx - 4.5, x1 = sw.cx + 4.5;
+    b.paint(STONE, SURF.concrete, 0);
+    b.box(sw.cx, y + 2.6, z + 0.15, 10.4, 5.2, 0.3);
+    b.paint('#0c0e15', SURF.glass, 0);
+    b.quadOut([x0, y, z + 0.32], [x1, y, z + 0.32], [x1, y + 4.6, z + 0.32], [x0, y + 4.6, z + 0.32], [0, 0, 1]);
+    b.paint('#3e5a45', SURF.metal, 0);                       // green-bronze frames
+    for (let k = 0; k <= 6; k++) b.box(x0 + (k * (x1 - x0)) / 6, y + 2.3, z + 0.36, 0.1, 4.6, 0.08);
+    b.box(sw.cx, y + 2.4, z + 0.36, x1 - x0, 0.1, 0.08);
+    b.paint('#1a1e22', SURF.metal, 0);
+    for (const dx of [-2.2, 2.2]) b.box(sw.cx + dx, y + 1.1, z + 0.4, 1.9, 2.2, 0.06);
+  }
 
-  // 5. the entrance: stone tower with the letters down its face, glass lobby, canopy
-  const tw = 5.6, th = 15;
+  // the loading dock on the south face: a white overhead door with dock bumpers
+  {
+    const x = -250, z = -7.75;
+    b.paint('#e2e2dc', SURF.metal, 0);
+    b.box(x, y + 1.95, z + 0.06, 3.6, 3.9, 0.1);
+    b.paint('#c9c9c2', SURF.metal, 0);
+    for (let r = 1; r < 7; r++) b.box(x, y + r * 0.55, z + 0.12, 3.6, 0.04, 0.02);
+    b.paint('#151617', SURF.plain, 0);
+    for (const dx of [-2.1, 2.1]) b.box(x + dx, y + 1.1, z + 0.2, 0.3, 0.5, 0.25);
+  }
+
+  // 5. the entrance, at the outline's point (-218, -95) where the two curved runs of
+  // facade meet. The tower stands just south of the point; the glass bay runs
+  // north-east from it along the curve under a deep blue box canopy.
+  const tw = 5.6, th = 11.6;   // about 14 m to the cap: it stands clear of the blue (Street View)
   b.setAO(y, 2, 0.5);
   b.paint(STONE, SURF.concrete, 0);
   b.block(T.x, y - 1, T.z, tw, th + 1, tw);
   b.paint(COPING, SURF.concrete, 0);
-  b.block(T.x, y + th, T.z, tw + 0.4, 0.4, tw + 0.4);
-  b.paint(STONE, SURF.concrete, 0);
-  b.cylinder(T.x, y + th + 0.4, T.z, (tw + 0.2) / Math.SQRT2, 0, 3.2, 4, { top: false, phase: Math.PI / 4 }); // the pointed cap
+  b.block(T.x, y + th, T.z, tw + 0.7, 0.55, tw + 0.7);            // the cornice
+  b.paint('#a7b3aa', SURF.concrete, 0);
+  b.block(T.x, y + th + 0.55, T.z, tw - 0.5, 1.5, tw - 0.5);       // the pale panelled top
+  b.paint(COPING, SURF.concrete, 0);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const k of [-1, 0, 1]) {
+    b.box(T.x + dx * (tw / 2 - 0.2) + dz * k * 1.6, y + th + 1.3, T.z + dz * (tw / 2 - 0.2) + dx * k * 1.6, dx ? 0.12 : 0.18, 1.5, dz ? 0.12 : 0.18);
+  }
+  b.block(T.x, y + th + 2.05, T.z, tw - 0.1, 0.3, tw - 0.1);       // the cap
   b.paint('#9c8c6f', SURF.concrete, 0);
-  b.block(T.x + tw / 2, y + 2, T.z, 0.12, th - 3, 2.4);         // recessed panel behind the letters
+  b.block(T.x + tw / 2, y + 0.9, T.z, 0.1, th - 2.2, 2.4);         // the panel behind the letters
   b.clearAO();
-  // read from the east (looking west, north is on the right): columns run toward -z
-  letters(b, 'WHHS', T.x + tw / 2 + 0.1, y + th - 1.6, T.z, 0, -1, 1, 0, 0.3);
-  ctx.colliders.addBox(T.x, T.z, tw, tw, y - 1, y + th, 'building');
+  // the crest above the letters: a round stone medallion
+  b.paint('#cbbf9f', SURF.concrete, 0);
+  b.push(); b.translate(T.x + tw / 2 + 0.12, y + th - 1.25, T.z); b.rotateY(Math.PI / 2);
+  b.cylinder(0, -0.6, 0, 0.62, 0.62, 1.2, 14, { top: true, bottom: true });
+  b.pop();
+  // the letters, dark bronze, down the east face (read from the east)
+  letters(b, 'FHS', T.x + tw / 2 + 0.12, y + th - 2.4, T.z, 0, -1, 1, 0, 0.32, '#3b342a');
+  ctx.colliders.addBox(T.x, T.z, tw, tw, y - 1, y + th + 2, 'building');
 
-  // the lobby: two storeys of glass between the tower and the commons, facing east
-  const lx = -208.5, lz0 = -98, lz1 = -87.5, lh = 7.6;
+  // the glass bay: from the point north-east along the curve
+  const e0 = [-217.8, -95.3], e1 = [-210.2, -102.4];
+  const gL = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), gu = [(e1[0] - e0[0]) / gL, (e1[1] - e0[1]) / gL];
+  const gn = [-gu[1], gu[0]];                                  // outward: south-east
+  const G = (t, h, o = 0) => [e0[0] + gu[0] * t + gn[0] * o, y + h, e0[1] + gu[1] * t + gn[1] * o];
+  const gh = 7.4;
   b.paint('#0c0e15', SURF.glass, 0);
-  b.quadOut([lx, y, lz1], [lx, y, lz0], [lx, y + lh, lz0], [lx, y + lh, lz1], [1, 0, 0]);
-  b.paint('#2b3138', SURF.metal, 0);
-  for (let z = lz0; z <= lz1 + 0.01; z += (lz1 - lz0) / 6) b.box(lx + 0.06, y + lh / 2, z, 0.12, lh, 0.12);  // mullions
-  for (const hy of [0.05, 3.1, lh - 0.05]) b.box(lx + 0.06, y + hy, (lz0 + lz1) / 2, 0.14, 0.12, lz1 - lz0);  // transoms
-  b.paint(BRICK, SURF.brick, 0);
-  b.block(lx - 5, y, lz0 - 0.6, 10, lh + 0.6, 1.2);                // side walls
-  b.block(lx - 5, y, lz1 + 0.6, 10, lh + 0.6, 1.2);
-  b.paint(ROOF, SURF.concrete, 0);
-  b.block(lx - 5, y + lh, (lz0 + lz1) / 2, 10, 0.6, lz1 - lz0 + 2.4);
-  // the doors: two pairs of dark aluminium doors at the bottom of the glass
-  b.paint('#1a1e22', SURF.metal, 0);
-  for (const dz of [lz0 + 2.2, lz1 - 2.2]) b.box(lx + 0.1, y + 1.15, dz, 0.08, 2.3, 1.9);
-  // blue canopy over the doors, on two round columns
-  b.paint(BLUE, SURF.metal, 0);
-  b.block(lx + 3, y + 3.6, (lz0 + lz1) / 2, 6, 0.5, lz1 - lz0 - 1);
-  b.paint('#d9dcde', SURF.metal, 0);
-  for (const dz of [lz0 + 1.2, lz1 - 1.2]) b.cylinder(lx + 5.6, y, dz, 0.18, 0.18, 3.6, 10);
-  ctx.colliders.addCircle(lx + 5.6, lz0 + 1.2, 0.2, y, y + 3.6, 'column');
-  ctx.colliders.addCircle(lx + 5.6, lz1 - 1.2, 0.2, y, y + 3.6, 'column');
-  ctx.colliders.addBox(lx - 5, (lz0 + lz1) / 2, 10, lz1 - lz0, y - 1, y + lh, 'building');
-
-  // three flagpoles in the planted bed in front of the tower
-  const fx = T.x + 7.5;
-  flagpole(b, fx, y, T.z - 3.4, 11, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
-  flagpole(b, fx, y, T.z, 10, ['#1b3f8f', '#1b3f8f', '#c9a227', '#1b3f8f'], ctx);
-  flagpole(b, fx, y, T.z + 3.4, 10, ['#1f4f9a', '#ffffff', '#1f4f9a'], ctx);
-
-  // a low wall in front of the beds, and a dark lit sign (off at night, like the school)
+  b.quadOut(G(0, 0, 0.15), G(gL, 0, 0.15), G(gL, gh, 0.15), G(0, gh, 0.15), [gn[0], 0, gn[1]]);
+  b.paint('#c9ccd0', SURF.metal, 0);
+  for (let k = 0; k <= 5; k++) { const [px, , pz] = G((gL * k) / 5, 0, 0.22); b.box(px, y + gh / 2, pz, 0.12, gh, 0.12); }
+  for (const hy of [0.05, 2.6, 5.0, gh - 0.05]) { const [px, , pz] = G(gL / 2, 0, 0.22); b.push(); b.translate(px, y + hy, pz); b.rotateY(Math.atan2(gu[0], gu[1])); b.box(0, 0, 0, 0.1, 0.1, gL); b.pop(); }
+  // a stone pier at the far end of the glass
   b.paint(STONE, SURF.concrete, 0);
-  b.block(T.x + 10.5, y, T.z + 6, 4.2, 0.6, 0.5);
+  { const [px, , pz] = G(gL + 0.9, 0, 0.4); b.block(px, y - 0.5, pz, 1.8, gh + 0.5, 1.8); ctx.colliders.addBox(px, pz, 1.8, 1.8, y, y + gh, 'building'); }
+  // two pairs of doors at the foot of the glass
+  b.paint('#1a1e22', SURF.metal, 0);
+  for (const t of [1.9, gL - 1.9]) { const [px, , pz] = G(t, 0, 0.26); b.push(); b.translate(px, y + 1.15, pz); b.rotateY(Math.atan2(gu[0], gu[1])); b.box(0, 0, 0, 0.06, 2.3, 1.9); b.pop(); }
+  // the blue box canopy: juts out over the doors from the top of the glass, its
+  // underside tilting up toward the front
+  b.paint(BLUE, SURF.metal, 0);
+  const cp = [G(-0.3, gh, 0), G(gL + 1.8, gh, 0), G(gL + 1.8, gh, 3.0), G(-0.3, gh, 3.0)];
+  const top = (p, h) => [p[0], y + h, p[2]];
+  b.quadOut(top(cp[0], gh + 1.9), top(cp[1], gh + 1.9), top(cp[2], gh + 1.9), top(cp[3], gh + 1.9), [0, 1, 0]);
+  b.quadOut(top(cp[3], gh - 0.4), top(cp[2], gh - 0.4), top(cp[2], gh + 1.9), top(cp[3], gh + 1.9), [gn[0], 0, gn[1]]);
+  b.quadOut(top(cp[0], gh - 0.9), top(cp[1], gh - 0.9), top(cp[2], gh - 0.4), top(cp[3], gh - 0.4), [0, -1, 0]);
+  for (const [p, q, sgn] of [[cp[0], cp[3], -1], [cp[1], cp[2], 1]]) b.quadOut(top(p, gh - 0.9), top(q, gh - 0.4), top(q, gh + 1.9), top(p, gh + 1.9), [gu[0] * sgn, 0, gu[1] * sgn]);
+  b.paint('#e3e5e6', SURF.metal, 0);
+  b.quadOut(top(cp[3], gh + 1.9), top(cp[2], gh + 1.9), top(cp[2], gh + 2.1), top(cp[3], gh + 2.1), [gn[0], 0, gn[1]]);
+  // and the blue wall above it, up to the commons
+  b.paint(BLUE, SURF.metal, 0);
+  b.quadOut(G(-0.6, gh + 1.9, 0.1), G(gL + 1.8, gh + 1.9, 0.1), G(gL + 1.8, 11.5, 0.1), G(-0.6, 11.5, 0.1), [gn[0], 0, gn[1]]);
+  ctx.colliders.addBox((e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2, 2, 2, y, y + 0.1, 'step');
+
+  // three flagpoles in the bed in front of the tower, the US flag tallest and north
+  const fx = T.x + 8;
+  flagpole(b, fx, y, T.z - 2.6, 12.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  flagpole(b, fx, y, T.z, 10.5, ['#1b3f8f', '#1b3f8f', '#c9a227', '#1b3f8f'], ctx);
+  flagpole(b, fx, y, T.z + 2.6, 10.5, ['#1f2f6a', '#1f2f6a', '#e8e8e8'], ctx);
+
+  // a low wall in front of the beds, and a dark sign (off at night, like the school)
+  b.paint(STONE, SURF.concrete, 0);
+  b.block(T.x + 11.5, y, T.z + 6, 4.2, 0.6, 0.5);
   b.paint(BRICK, SURF.brick, 0);
-  b.block(T.x + 10.5, y + 0.6, T.z + 6, 3.6, 1.6, 0.4);
+  b.block(T.x + 11.5, y + 0.6, T.z + 6, 3.6, 1.6, 0.4);
   b.paint('#101418', SURF.metal, 0);
-  b.box(T.x + 10.5, y + 1.45, T.z + 6.22, 3.0, 1.1, 0.02);
-  ctx.colliders.addBox(T.x + 10.5, T.z + 6, 4.2, 0.6, y, y + 2.2, 'sign');
+  b.box(T.x + 11.5, y + 1.45, T.z + 6.22, 3.0, 1.1, 0.02);
+  ctx.colliders.addBox(T.x + 11.5, T.z + 6, 4.2, 0.6, y, y + 2.2, 'sign');
+
+  // 6. the walks round the building and its doors (campusTrace.js HS_DOORS)
+  if (ctx.H) apron(b, pts, ctx.H, 2.6);
+  if (ctx.doors) for (const d of ctx.doors) doorAt(b, pts, d, ctx);
 }
 
 // The bus garage (NAIP aerial): a lower metal wing on the real outline and a taller
@@ -385,7 +585,7 @@ export function buildElementary(b, pts, y, rng, ctx, part) {
     b.cylinder(ex + dx, y, ez - 6.0, 0.14, 0.14, 3.0, 8);
     ctx.colliders.addCircle(ex + dx, ez - 6.0, 0.16, y, y + 3, 'column');
   }
-  flagpole(b, -343, y, -353, 9.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  flagpole(b, -343, y, -353, 9.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx, [1, 0]);
   b.paint(STONE, SURF.concrete, 0);
   b.block(-332, y, -354.5, 3.4, 0.5, 0.5);
   b.paint(EL_BRICK, SURF.brick, 0);
@@ -425,7 +625,7 @@ export function buildMiddleSchool(b, pts, y, rng, ctx) {
   b.box(ex, y + 2.3, ez - 0.75, 5.2, 0.08, 0.05);
   b.paint('#1b3168', SURF.metal, 0);
   b.box(ex, y + 6.6, ez - 0.1, 9.5, 1.6, 0.25);   // the name panel, blank
-  flagpole(b, ex - 6, y, ez - 4, 10, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  flagpole(b, ex - 6, y, ez - 4, 10, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx, [1, 0]);
   // the sign in its planted island by the lot entrance
   const sx = -826, sz = -362;
   b.paint('#a3a39c', SURF.concrete, 0);
