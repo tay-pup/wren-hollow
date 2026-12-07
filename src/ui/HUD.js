@@ -1,10 +1,11 @@
-// Minimal HUD: one objective line top-right, an interact prompt, subtitles,
-// toasts, chapter cards, a stamina hairline, the VHS stamp and screen fades.
+// Minimal HUD: an interact prompt, subtitles, toasts, chapter cards, a stamina
+// hairline, the VHS stamp and screen fades. No objective text on screen (owner,
+// 2026-12-06): the story tells the player what to do (calls, notes, people); the
+// current objective is only on the pause screen, for a player who is stuck.
 export class HUD {
   constructor(game) {
     this.game = game;
     this.root = this.el('hud hidden', game.uiRoot);
-    this.objective = this.el('objective', this.root);
     this.dot = this.el('dot', this.root);
     this.prompt = this.el('prompt', this.root);
     this.subtitle = this.el('subtitle', this.root);
@@ -21,10 +22,8 @@ export class HUD {
     this.toasts = [];
     this.toastTimer = 0;
     this.lastPrompt = '';
-    this.objectiveText = '';
 
     const bus = game.bus;
-    bus.on('objective', () => this.setObjective(game.quests.currentObjective()));
     bus.on('subtitle', (s) => this.setSubtitle(s));
     bus.on('achievement', (a) => { this.toast('Achievement', a.title, a.desc); game.audio.play('ui.achievement'); });
     bus.on('tool:given', (t) => { if (game.state === 'playing') this.toast('New tool', t.name, t.id === 'flashlight' ? 'F to toggle' : ''); });
@@ -36,18 +35,6 @@ export class HUD {
     if (cls) e.className = cls;
     parent.append(e);
     return e;
-  }
-
-  setObjective(text) {
-    text = text || '';
-    if (text === this.objectiveText) return;
-    this.objectiveText = text;
-    this.objective.classList.add('swap');
-    setTimeout(() => {
-      this.objective.textContent = text;
-      this.objective.classList.remove('swap');
-      if (text) this.game.audio.play('ui.objective');
-    }, 700);
   }
 
   setSubtitle(s) {

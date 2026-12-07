@@ -92,6 +92,18 @@
     "ui.page":         { "files": ["sfx/ui/page_whoosh.ogg"], "bus": "ui", "volume": 0.45 },
     "ui.tape_insert":  { "files": ["sfx/ui/tape_insert.ogg"], "bus": "ui", "volume": 0.8 },
     "ui.objective":    { "files": ["sfx/ui/objective_chime.ogg"], "bus": "ui", "volume": 0.5 },
-    "ui.achievement":  { "files": ["sfx/ui/achievement.ogg"], "bus": "ui", "volume": 0.5 }
+    "ui.achievement":  { "files": ["sfx/ui/achievement.ogg"], "bus": "ui", "volume": 0.5 },
+
+    "obj.phone_ring": {"files":["sfx/house/phone_ring_loop.ogg"],"bus":"sfx","volume":0.9,"loop":true,"refDistance":2.5},
+    "obj.phone_pickup": {"files":["sfx/house/phone_pickup.ogg"],"bus":"sfx","volume":0.8},
+    "obj.phone_hangup": {"files":["sfx/house/phone_hangup.ogg"],"bus":"sfx","volume":0.8},
+    "obj.dial_tone": {"files":["sfx/house/dial_tone_loop.ogg"],"bus":"sfx","volume":0.35,"loop":true},
+    "door.int_wood.open": {"files":["sfx/house/door_open.ogg"],"bus":"sfx","volume":0.75,"pitch":[0.95,1.05]},
+    "door.int_wood.close": {"files":["sfx/house/door_close.ogg"],"bus":"sfx","volume":0.75,"pitch":[0.95,1.05]},
+    "obj.switch_on": {"files":["sfx/house/switch_on.ogg"],"bus":"sfx","volume":0.55,"pitch":[0.96,1.04]},
+    "obj.switch_off": {"files":["sfx/house/switch_off.ogg"],"bus":"sfx","volume":0.55,"pitch":[0.96,1.04]},
+    "player.bed_sit_up": {"files":["sfx/house/bed_sit_up.ogg"],"bus":"sfx","volume":0.6},
+    "amb.fridge_hum": {"files":["sfx/house/fridge_hum_loop.ogg"],"bus":"sfx","volume":0.25,"loop":true,"refDistance":1.5},
+    "amb.clock_tick": {"files":["sfx/house/clock_tick_loop.ogg"],"bus":"sfx","volume":0.22,"loop":true,"refDistance":1.2}
   }
 }

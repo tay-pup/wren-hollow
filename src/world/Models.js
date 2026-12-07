@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createWorldMaterial } from '../render/WorldMaterial.js';
 import { SURF } from '../render/GeometryBuilder.js';
 import { LAMP_COLOR } from '../render/LightManager.js';
+import { Interior } from './Interior.js';
 
 // Downloaded building models (Sketchfab, CC-BY: credits in docs/art/REFERENCES.md §4).
 // Files live in assets/models/<id>/, local only (the repo's LFS is full); a missing
@@ -29,6 +30,12 @@ import { LAMP_COLOR } from '../render/LightManager.js';
 //   crop    keep only parts within r metres of the parts whose material matches
 //           (a model that came as a whole street scene)
 //   dark    no lit windows, no porch light (abandoned)
+//   doors   [{ box: [x0, x1, y0, y1, z0, z1], hinge: [x, z], swing }]: triangles
+//           inside the box (in the baked frame: centred, ground at 0, unscaled) are
+//           cut out into a door leaf that turns about the hinge (entities/Door.js);
+//           swing is +1 or -1 (which way it opens)
+//   enter   a house the player goes into: walls, floors and stairs come from the
+//           model itself (world/Interior.js) instead of one box collider
 //   ground  the model-space height of its ground (default: its lowest point)
 //   drop    leave out meshes whose node name matches (brand lettering, sign text)
 //   scrub   { name, max }: in meshes whose node name matches, leave out the loose
@@ -43,11 +50,18 @@ export const MODELS = {
   glenwood_45: { uid: '686f14daaeef42fe82420890813002fd', name: 'House: "Glenwood" (Design 45)', author: 'AleixoAlonso', yaw: 0 },
   glenwood_45r3: { uid: '11938985da024a64b3d927c8ef9b8abe', name: 'House: "Glenwood" (Design 45-R3)', author: 'AleixoAlonso', yaw: 0 },
   fleetwood_50: { uid: 'bd4f4d5b7fca476cb7d260a605192bc2', name: 'House: "Fleetwood" (Design 50)', author: 'AleixoAlonso', yaw: 0 },
-  ranch_style: { uid: '020c8c23a4f845c1852a89b089d0bcaa', name: 'Ranch-Style House', author: 'rcfranklin', yaw: 0 },
+  ranch_style: { uid: '020c8c23a4f845c1852a89b089d0bcaa', name: 'Ranch-Style House', author: 'rcfranklin', yaw: 0, enter: true },
   ranch_house_1: { uid: 'b571a6ca64744add8ae09111e33ebfa2', name: 'Ranch House 1', author: 'DLM96', yaw: 0 },
   countryside_home: { uid: '6b456f3c136a462ba1b4147dde93df2a', name: 'Countryside Home in USA', author: 'deerdesign.vn', yaw: 0, fit: true },
-  suburban_v2: { uid: '92b305cf37ad4b0daec1630028e4499c', name: 'Suburban House V2', author: 'strielecki', yaw: 0 },
-  old_wooden_enterable: { uid: '7f496b3002d24341a618408cb8221e8c', name: 'Old | House | Wooden | Enterable | Rusty', author: 'yadrogames', yaw: 0, dark: true },
+  suburban_v2: {
+    uid: '92b305cf37ad4b0daec1630028e4499c', name: 'Suburban House V2', author: 'strielecki', yaw: 0, enter: true,
+    // the front French doors, two leaves opening inward
+    doors: [
+      { box: [-3.62, -2.3, 0.42, 2.9, 1.15, 1.75], hinge: [-3.5, 1.45], swing: -1 },
+      { box: [-2.55, -1.15, 0.42, 2.9, 1.15, 1.75], hinge: [-1.35, 1.45], swing: 1 },
+    ],
+  },
+  old_wooden_enterable: { uid: '7f496b3002d24341a618408cb8221e8c', name: 'Old | House | Wooden | Enterable | Rusty', author: 'yadrogames', yaw: 0, dark: true, enter: true },
   abandoned_house: { uid: 'a0c01ce35a474545b805c0739806aace', name: 'Abandoned House', author: 'Sengchor', yaw: 0, dark: true },
   old_wooden_house: { uid: '46a06fe6dbbe4be6999c5c51dde9ec4b', name: 'Old wooden house', author: 'Major_Nasya', yaw: 0, fit: true, dark: true },
   // gas stations
@@ -130,22 +144,35 @@ export function bakeModel(scene, def, lights) {
     if (!byMat.has(p.mat)) byMat.set(p.mat, []);
     byMat.get(p.mat).push(clean(p.geo));
   }
-  const meshes = [];
+  const meshes = [], doorParts = [];
   for (const [mat, geos] of byMat) {
     const geo = mergeGeometries(geos, false);
     if (!geo) continue;
     geo.translate(-cx, -y0, -cz);
     const glass = GLASS.test(mat.name || '') || (mat.transparent && mat.opacity < 0.7) || mat.transmission > 0.2;
     surfaces(geo, glass);
+    if (def.doors) {
+      def.doors.forEach((d, i) => {
+        const leaf = cutBox(geo, d.box);
+        if (!leaf) return;
+        leaf.computeBoundingSphere();
+        (doorParts[i] ||= []).push({ geometry: leaf, mat, glass });
+      });
+    }
     geo.computeBoundingSphere();
     const tex = glass ? null : mat.map || null;
     if (tex) { tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace; }
     const tint = glass ? new THREE.Color('#0c0e15') : (mat.color ? mat.color.clone() : new THREE.Color(1, 1, 1));
     const material = createWorldMaterial(lights, { map: tex, tint, side: THREE.DoubleSide });
-    meshes.push({ geometry: geo, material, glass, panes: glass ? panesOf(geo) : null });
+    meshes.push({ geometry: geo, material, glass, panes: glass ? panesOf(geo) : null, _src: mat });
   }
+  // door leaves share the house's materials
+  const doors = (def.doors || []).map((d, i) => ({ ...d, meshes: (doorParts[i] || []).map((p) => {
+    const m = meshes.find((q) => q.geometry && q.material && q._src === p.mat);
+    return { geometry: p.geometry, material: m ? m.material : null, src: p.mat, glass: p.glass };
+  }) }));
   return {
-    meshes,
+    meshes, doors,
     w: bld.max.x - bld.min.x, d: bld.max.z - bld.min.z, h: all.max.y - y0,
     lot: [all.min.x - cx, all.max.x - cx, all.min.z - cz, all.max.z - cz],
   };
@@ -161,6 +188,35 @@ function slice(geo, start, count) {
     out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
   }
   return out;
+}
+
+// Moves the triangles wholly inside box [x0, x1, y0, y1, z0, z1] out of
+// geo (in place) into a new geometry; null if there are none.
+function cutBox(geo, [x0, x1, y0, y1, z0, z1]) {
+  const pos = geo.attributes.position, nTri = pos.count / 3, keep = [], cut = [];
+  for (let t = 0; t < nTri; t++) {
+    let inside = true;
+    for (let v = t * 3; v < t * 3 + 3 && inside; v++) {
+      const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+      inside = x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1;
+    }
+    // not the floor strip at the bottom of the box (a leaf stands up out of it)
+    if (inside) inside = Math.max(pos.getY(t * 3), pos.getY(t * 3 + 1), pos.getY(t * 3 + 2)) > y0 + 0.1;
+    (inside ? cut : keep).push(t);
+  }
+  if (!cut.length) return null;
+  const pick = (list) => {
+    const out = new THREE.BufferGeometry();
+    for (const name of Object.keys(geo.attributes)) {
+      const a = geo.attributes[name], k = a.itemSize, arr = new Float32Array(list.length * 3 * k);
+      list.forEach((t, i) => { for (let j = 0; j < 3 * k; j++) arr[i * 3 * k + j] = a.array[t * 3 * k + j]; });
+      out.setAttribute(name, new THREE.BufferAttribute(arr, k));
+    }
+    return out;
+  };
+  const leaf = pick(cut), rest = pick(keep);
+  for (const name of Object.keys(rest.attributes)) geo.setAttribute(name, rest.attributes[name]);
+  return leaf;
 }
 
 // The triangles of a geometry minus its loose pieces (joined by shared corners)
@@ -288,7 +344,9 @@ function panesOf(geo) {
 export function placeModel(world, baked, def, { x, y, z, rot, w, d }, rng, ctx) {
   let s;
   if (def.fit) s = Math.sqrt((w * d) / (baked.w * baked.d));
-  else s = THREE.MathUtils.clamp(Math.sqrt((w * d) / (baked.w * baked.d)), 0.8, 1.25);
+  // never shrunk (owner, 2026-12-06: houses read too small); grown up to 35% to fill
+  // the real outline
+  else s = THREE.MathUtils.clamp(Math.sqrt((w * d) / (baked.w * baked.d)), 1.0, 1.35);
   // a house is never taller than a real two-and-a-half storey one (11 m to the ridge)
   if (!def.gas) s = Math.min(s, 11 / baked.h);
   const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeScale(s, s, s));
@@ -315,8 +373,35 @@ export function placeModel(world, baked, def, { x, y, z, rot, w, d }, rng, ctx) 
     world.addCullable(mesh);
   }
   const toWorld = (lx, ly, lz) => new THREE.Vector3(lx, ly, lz).applyMatrix4(m);
+  // door leaves: their own meshes, turned by entities/Door.js; closed, each has a
+  // thin collider along its leaf
+  const doors = [];
+  for (const d of baked.doors || []) {
+    const parts = [];
+    for (const p of d.meshes) {
+      if (!p.material) continue;
+      const mesh = new THREE.Mesh(p.geometry, p.material);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.copy(m);
+      mesh.matrixWorld.copy(m);
+      world.scene.add(mesh);
+      parts.push(mesh);
+    }
+    if (!parts.length) continue;
+    const [x0, x1, y0, y1, z0, z1] = d.box;
+    const mid = toWorld((x0 + x1) / 2, y0, (z0 + z1) / 2);
+    const len = (x1 - x0) * s;
+    const collider = ctx.colliders.addOBox(mid.x, mid.z, len, 0.12, rot, y + y0 * s, y + y1 * s, 'door');
+    doors.push({ meshes: parts, base: m.clone(), hinge: d.hinge, swing: d.swing || 1, collider, closedMinY: collider.minY, center: toWorld((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), floorY: y + y0 * s });
+  }
   const W = baked.w * s, D = baked.d * s, H = baked.h * s;
-  ctx.colliders.addOBox(x, z, W, D, rot, y - 2, y + H + 1, 'house');
+  let interior = null;
+  if (def.enter) {
+    interior = new Interior(baked.meshes, s, { x, y, z, rot }, def.name);
+    (world.interiors ||= []).push(interior);
+  } else {
+    ctx.colliders.addOBox(x, z, W, D, rot, y - 2, y + H + 1, 'house');
+  }
 
   for (const wdw of windows) {
     const pos = toWorld(wdw.p.c.x - wdw.p.n.x * 0.3, wdw.p.c.y, wdw.p.c.z - wdw.p.n.z * 0.3);
@@ -350,6 +435,6 @@ export function placeModel(world, baked, def, { x, y, z, rot, w, d }, rng, ctx) 
     door: at(dx, 0, fz + 0.6),
     porch: at(dx, 0, fz + 1.2),
     steps: at(dx, 0, fz + 2.4),
-    porchLamp, width: W, depth: D, height: H, rot, matrix: base, model: true, scale: s,
+    porchLamp, width: W, depth: D, height: H, rot, matrix: base, model: true, scale: s, interior, doors,
   };
 }

@@ -65,6 +65,14 @@ export class World {
   // Walkable height: terrain, or a raised platform (porch, step) if close enough to step onto.
   groundAt(x, z, feetY = Infinity) {
     let h = this.terrain.heightAt(x, z);
+    // inside a house you can enter, its floors replace the (never flat) ground
+    if (this.interiors) {
+      for (const it of this.interiors) {
+        if (!it.near(x, z)) continue;
+        const f = it.groundAt(x, z, feetY);
+        if (!Number.isNaN(f)) { h = f; break; }
+      }
+    }
     for (const p of this.platforms) {
       if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
       if (p.rot) {
@@ -98,6 +106,14 @@ export class World {
       prevT = t;
       prevAbove = above;
     }
+    return hit;
+  }
+
+  // Walls of the houses you can enter (world/Interior.js).
+  resolveInteriors(pos, radius, height) {
+    if (!this.interiors) return false;
+    let hit = false;
+    for (const it of this.interiors) hit = it.resolve(pos, radius, height) || hit;
     return hit;
   }
 

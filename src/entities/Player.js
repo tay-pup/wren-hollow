@@ -103,6 +103,7 @@ export class Player {
     const ox = this.position.x, oz = this.position.z;
     this.position.addScaledVector(this.velocity, dt);
     g.world.colliders.resolve(this.position, RADIUS, this.crouching ? 1.1 : 1.75);
+    g.world.resolveInteriors(this.position, RADIUS, this.crouching ? 1.1 : 1.75);
 
     const ground = g.world.groundAt(this.position.x, this.position.z, this.position.y);
     if (this.position.y <= ground + 0.02 || (this.onGround && this.position.y - ground < 0.45 && this.velocity.y <= 0)) {

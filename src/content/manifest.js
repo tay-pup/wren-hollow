@@ -6,6 +6,7 @@ export default [
   './tools/flashlight.js',
   './sound_events.js',
   './entities/leaning_man.js',
+  './doors.js',
   './npcs/alder_street.js',
   './achievements.js',
   './quests/prologue.js',

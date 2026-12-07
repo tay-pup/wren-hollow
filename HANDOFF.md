@@ -1,13 +1,56 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, latest (downloaded house and gas station models; shovelled driveways; road junctions; pine snow).*
+*Last updated 2026-12-06, latest (enterable houses: walk-in grid, doors; house sounds; research; no objective text).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Latest (2026-12-06, newest): downloaded models, shovelled driveways, junctions
+## Latest (2026-12-06, newest): enterable houses, the start of the real game
+The owner asked for (1) full decorated interiors, then (2) the real game loop and story,
+starting by **waking up to the phone ringing**; (3) no objective text top-right; (4) a
+study of old-style horror games; then (5) "houses are definitely too small, and all
+houses need amazing real 3D textures and decor inside and outside".
+- **Done:**
+  - Objective line removed from the HUD (`ui/HUD.js`). It's still on the pause screen.
+  - `docs/research/HORROR_GAMES.md`: about 30 games studied for the loop, rooms,
+    structure, dialogue, credits and UI, plus our own recommendations (Part 4).
+  - **Enterable houses** (`world/Interior.js`): a model with `enter: true` is scanned
+    into a 10 cm grid of floors (up to 4 per cell: floors, stair treads, upstairs) and
+    walls (10 cm height bands). Walls block between knee and head above your feet;
+    floors replace the terrain inside. `World.groundAt` and `resolveInteriors` (Player)
+    use it. Home, Walt's and Ruth's have it. You can walk in through home's front doors.
+  - **Doors** (`entities/Door.js`, `content/doors.js`, Models `doors`): leaves are cut
+    out of the model by a box and swing about a hinge, with sounds. While a leaf is
+    open its collider is off. Home's French doors are set up.
+  - **House sounds** (Freesound CC0, in LICENSES.csv): phone ring loop (Western Electric
+    500 bell), pick up, hang up, dial tone, interior door open/close, light switch
+    on/off, sitting up in bed, fridge hum, clock tick (`sfx/house/`).
+  - Models are never shrunk now (scale 1.0–1.35; home is 1.0).
+- **Found:** the home model's own interior is crude (exterior siding inside, no
+  finishes; the upstairs is an empty shell). The ground floor has rooms, a kitchen
+  counter, a table and stairs.
+- **Next, in order:**
+  1. Hollow the home shell. Remove the model's interior triangles (by inset boxes),
+     keeping the outer walls, windows and roof. Inner faces get our own finishes.
+  2. An interior builder: rooms from a hand-made plan that fits the shell (the
+     ground/upper wall maps can be printed with the grid; see this session's
+     transcript). Wallpaper, panelling, linoleum, carpet, ceilings, trim, stairs and
+     doors. Indoor lighting: a mask so sky and moon don't light inside, ceiling and
+     table lamps with switches, and real see-through windows.
+  3. Decor: CC0 furniture (Poly Haven, Kenney furniture, Quaternius) plus our own
+     1970s pieces. E1's yellow kitchen with the wall phone, Grandpa's room, Morgan's
+     bedroom, the basement.
+  4. The new opening: wake in Morgan's bed at dusk, the phone rings until answered
+     (the ring stops and restarts if you dawdle), Mom's call, then take out the trash.
+     Then the existing chain (Walt, blackout, Dot, Ruth).
+  5. The owner wants **all** houses textured and decorated inside and out. Plan: real
+     PBR textures for the data-built houses' siding, roofs and trim (ambientCG CC0)
+     first. Interiors only for houses you can enter; other houses get lit window
+     interiors seen through the glass (interior mapping) instead of full rooms.
+
+## Earlier (2026-12-06, newest): downloaded models, shovelled driveways, junctions
 The owner picked 16 Sketchfab models (all CC-BY, logged in REFERENCES.md §4) and
 downloaded them through their own Chrome. **They live only in `assets/models/` on the
 home PC** (Git LFS is full; the folder is gitignored). On any other machine the game

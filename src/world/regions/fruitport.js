@@ -365,7 +365,10 @@ export function buildFruitport(world, ctx) {
       const hctx = { ...ctx, group: groupOf(b.cx, b.cz) };
       const mid = modelFor.get(b), mb = mid && bakeOf(mid);
       let ym = y;
-      if (mb && b.pts) for (const [px, pz] of b.pts) ym = Math.min(ym, world.heightAt(px, pz));
+      // a model stands on the lowest ground under it (its slab hides the slope); one you
+      // go into stands on the highest, so the ground never pokes up through its floor
+      const enter = mb && MODELS[mid].enter;
+      if (mb && b.pts) for (const [px, pz] of b.pts) ym = enter ? Math.max(ym, world.heightAt(px, pz)) : Math.min(ym, world.heightAt(px, pz));
       const info = mb
         ? placeModel(world, mb, MODELS[mid], { x: b.cx, y: ym, z: b.cz, rot, ...frameSize(b, rot) }, brng, hctx)
         : b.pts
