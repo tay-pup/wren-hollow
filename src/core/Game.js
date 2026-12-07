@@ -43,20 +43,22 @@ export class Game {
     this.stats = { distance: 0, sprintTime: 0, playTime: 0, caught: 0 };
   }
 
-  async init() {
+  // progress: core/LoadProgress.js (optional; the loading screen follows it)
+  async init(progress = null) {
     this.renderer = new Renderer(this);
     this.scene = this.renderer.scene;
     this.camera = this.renderer.camera;
     this.lights = this.renderer.lights;
 
     this.world = new World(this);
-    await this.world.load();
-    this.world.build();
+    await this.world.load(progress);
+    await this.world.build(progress);
 
     this.entities = new EntityManager(this);
     this.player = new Player(this);
     this.tools = new ToolBelt(this);
     this.audio = new AudioManager(this);
+    await progress?.stage('audio');
     await this.audio.init();
     this.dialogue = new Dialogue(this);
     this.quests = new QuestSystem(this);

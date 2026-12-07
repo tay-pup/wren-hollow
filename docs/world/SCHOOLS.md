@@ -46,6 +46,9 @@ logos: the high school is **Wren Hollow High**; the tower reads **FHS** (the own
   photo laid over it), then its massing against the 6th Ave Street View by angle: the
   blue ends at the same bearings as in the photo.
 
+- The north (Edgewood playground, the cul-de-sac, the diagonal drive) and the west
+  (the walk to the stadium, the concrete lot, the drive to Beech St) against NAIP.
+
 ## Winter and wear (`render/shaders/weather.js`)
 - Walls: water streaks under every ledge, dull patches, rust on steel, flaking paint on
   siding and planks. Walls only; `wearUniform` (0..1) scales it.
@@ -54,8 +57,8 @@ logos: the high school is **Wren Hollow High**; the tower reads **FHS** (the own
   hang from every parapet, the gable eaves and the door canopies (seeded by position).
 
 ## Still to do
-- The yellow ramp pads are only at the ends of the front walk; the lot entrances and
-  the drop-off crossings still need theirs.
+- The drop-off loop's crossings have no ramp pads yet (only the front walk ends and
+  the 6th Ave walk at both lot entrances do).
 - The middle school's back (practice field, a shed) and its west-front playground (a
   blue-green play surface) haven't been checked from the ground yet.
 - Edgewood's shed pad and its round sand bed (tetherball?).

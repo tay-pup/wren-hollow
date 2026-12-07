@@ -1,13 +1,30 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, newest (the high school re-massed against the aerial and Street View; winter wear).*
+*Last updated 2026-12-06, newest (the loading screen; the school back and ramp pads checked).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Newest (2026-12-06): the high school re-massed; wear and winter on buildings
+## Newest (2026-12-06): a real loading screen
+- The game used to sit on a still "place and date" line while the town built. Now
+  `ui/LoadingScreen.js` shows five original night scenes of the town in snow (SVG
+  drawn in code, no image files): 5th Ave, the high school, Spring Lake, Pontaluna
+  Rd, the home. They cross-fade with a slow push-in, with snow, grain and a place
+  card. Along the bottom: the real progress, the stage name, a percentage and control
+  tips. It fades out over the title once the first title frames are drawn.
+- `core/LoadProgress.js` holds the weighted stages. MapData counts download bytes;
+  Models counts models; `World.build` and `buildFruitport` are now async and yield
+  every ~60 ms in their long loops. The seeded RNG order is unchanged, so the town is
+  identical. Shaders are compiled behind the screen (`compileAsync`).
+- Cost: about +0.5 s of build time for the paint breaks (Chromebook: town 2.6 s).
+- On High, in a hidden browser pane, the first title frame took ~15 s to draw (the
+  bar now waits for it). Worth timing in a visible window on real hardware.
+- School: the north and west sides were checked against NAIP (they match). Yellow
+  ramp pads are on the 6th Ave walk at both lot entrances.
+
+## Earlier (2026-12-06): the high school re-massed; wear and winter on buildings
 - The owner said the high school top view did not match Google and the layering was
   wrong. It was re-checked with an orthographic top view and the NAIP photo laid over
   it (helpers in `tools/map/source/aerial/setup.js`, gitignored, with the aerials).

@@ -1,5 +1,6 @@
 import { FRONT_PAVE, FRONT_ISLANDS, STADIUM, stadiumDist, CAMPUS_DRIVES } from './regions/campusTrace.js';
 import { fbm2, noise2, smoothstep } from '../core/rng.js';
+import { trackedFetch } from '../core/LoadProgress.js';
 
 // The real map (docs/world/CITY.md): Fruitport Township's terrain, land cover,
 // roads and buildings, baked by tools/map/import.mjs into assets/map/fruitport/.
@@ -73,8 +74,12 @@ const DETAIL_BLEND = 150; // metres over which the lidar core fades into the 10 
 // Decoded in place into heights, in steps of D.step metres.
 // A gzipped file as an ArrayBuffer. A host may already have undone the gzip
 // (Content-Encoding); otherwise it's unzipped here.
+// While the map loads, fetches report their bytes here (the loading screen bar).
+let onBytes = null;
+const get = (url) => trackedFetch(url, onBytes);
+
 async function loadGz(url) {
-  const res = await fetch(url);
+  const res = await get(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const buf = await res.arrayBuffer();
   const b = new Uint8Array(buf, 0, 2);
@@ -96,13 +101,19 @@ async function loadDetail(url, D) {
 }
 
 export class MapData {
-  static async load(base = 'assets/map/fruitport/') {
+  // bytes(delta, total): optional download progress (core/LoadProgress.js)
+  static async load(base = 'assets/map/fruitport/', bytes = null) {
+    onBytes = bytes;
+    try { return await MapData.loadFrom(base); } finally { onBytes = null; }
+  }
+
+  static async loadFrom(base) {
     let fp = null, pave = null;
-    const json = await fetch(base + 'map.json').then((r) => r.json());
+    const json = await get(base + 'map.json').then((r) => r.json());
     if (base.includes('fruitport')) json.roads.push(...CAMPUS_DRIVES.map((r) => ({ ...r, pts: r.pts.map((p) => p.slice()) })));
     const [h, c, d, t, cn] = await Promise.all([
-      fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
-      fetch(base + 'cover.bin').then((r) => r.arrayBuffer()),
+      get(base + 'height.bin').then((r) => r.arrayBuffer()),
+      get(base + 'cover.bin').then((r) => r.arrayBuffer()),
       json.detail ? loadDetail(base + json.detail.file, json.detail) : null,
       json.trees ? loadGz(base + json.trees.file) : null,
       json.trees ? loadGz(base + json.trees.canopy.file) : null,

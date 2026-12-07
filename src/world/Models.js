@@ -77,7 +77,9 @@ const GLASS = /glass|window|vidrio|cristal|vitre/i;
 const GLOW = ['#ffb066', '#ffc58a', '#ffa860', '#ffd2a0'];
 
 // The glTF scenes of every model present, slim versions by tier. { id: scene }
-export async function loadModelScenes(tier, ids = Object.keys(MODELS)) {
+// onDone(done, count): optional, after each model (the loading screen)
+export async function loadModelScenes(tier, ids = Object.keys(MODELS), onDone = null) {
+  let done = 0;
   const loader = new GLTFLoader();
   const which = tier === 'high' || tier === 'ultra' ? 'hi' : 'lo';
   const out = {};
@@ -88,11 +90,13 @@ export async function loadModelScenes(tier, ids = Object.keys(MODELS)) {
         const head = await fetch(url, { method: 'HEAD' });
         if (!head.ok) continue;
         out[id] = (await loader.loadAsync(url)).scene;
+        onDone?.(++done, ids.length);
         return;
       } catch (e) {
         console.warn(`[models] ${id}/${f} failed to load`, e);
       }
     }
+    onDone?.(++done, ids.length);
   }));
   return out;
 }

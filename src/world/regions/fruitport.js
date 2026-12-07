@@ -150,7 +150,11 @@ function buildBlock(b, rng, { x, y, z, rot, w, d, h, flat, windows }, ctx) {
   ctx.colliders.addOBox(x, z, w, d, rot, y - 2, y + h + 4, 'building');
 }
 
-export function buildFruitport(world, ctx) {
+// progress (optional): core/LoadProgress.js. The build yields between its stages and
+// every ~60 ms inside the long loops, so the loading screen keeps painting. The awaits
+// never change the order of the seeded RNG calls, so the town is the same either way.
+export async function buildFruitport(world, ctx, progress = null) {
+  const tick = progress ? (i, n) => progress.tick(i / n) : null;
   const map = world.map, game = world.game;
   const rng = new RNG(49415);
   const tier = game.settings.tier || 'high';
@@ -176,6 +180,7 @@ export function buildFruitport(world, ctx) {
   world.defineVariant('yard_pine', makePine(41, { height: 11 }), { ...tree, collider: 0.3, lod: makePine(41, { height: 11, lod: true }) });
 
   // ---- the story's places (always built in full) ---------------------------------
+  await progress?.stage('places');
   const B = map.buildings;
   const dist = (b, x, z) => Math.hypot(b.cx - x, b.cz - z);
   const houseLike = (b) => b.area > 45 && b.area < 420 && (!b.use || ['house', 'residential', 'detached', 'yes'].includes(b.use));
@@ -189,6 +194,7 @@ export function buildFruitport(world, ctx) {
   const story = new Set([homeB, waltB, ruthB]);
 
   // ---- roads ---------------------------------------------------------------------------
+  await progress?.stage('roads');
   const COLORS = { highway: '#2b2b2e', ramp: '#2b2b2e', main: '#28282b', street: '#26262a', drive: '#2f2e2c', track: '#3b3228', path: '#4b473f' };
   const LIFT = { highway: 0.08, ramp: 0.075, main: 0.07, street: 0.06, drive: 0.05, track: 0.045, path: 0.04 };
   const TRAFFIC = ['street', 'main', 'highway', 'ramp'];
@@ -200,7 +206,9 @@ export function buildFruitport(world, ctx) {
   };
   const pv = map.pave;
   const inPave = (r) => pv && r.pts.every(([x, z]) => x > pv.x0 && z > pv.z0 && x < pv.x0 + pv.nx * pv.cell && z < pv.z0 + pv.nz * pv.cell);
+  let ri = 0;
   for (const r of map.roads) {
+    if (tick) await tick(ri++, map.roads.length);
     const dmin = reach(r);
     if (dmin > R.block) continue;
     // driveways and lot aisles inside the core come from the aerial photos instead
@@ -245,6 +253,7 @@ export function buildFruitport(world, ctx) {
   }
 
   // ---- water ---------------------------------------------------------------------------
+  await progress?.stage('water');
   // Still, near-black water; the lake's own shader (mist, ice at the edges) comes next.
   const wb = new GeometryBuilder();
   wb.paint('#0b1116', SURF.metal, 0);
@@ -348,10 +357,13 @@ export function buildFruitport(world, ctx) {
   }
 
   // ---- buildings -----------------------------------------------------------------------
+  await progress?.stage('buildings');
   const built = new Map();
   let full = 0, simple = 0;
   const schools = map.campus ? B.filter((b) => { const k = campusBuilding(b); return k && k !== 'drop'; }).map((b) => b.pts) : [];
+  let bi = 0;
   for (const b of B) {
+    if (tick) await tick(bi++, B.length);
     const d0 = Math.hypot(b.cx, b.cz);
     if (d0 > R.block && !story.has(b)) continue;
     if (b.area < 12 || underModel.has(b)) continue;
@@ -451,8 +463,10 @@ export function buildFruitport(world, ctx) {
   }
 
   // ---- street lamps and power lines ------------------------------------------------------
-  let lamps = 0;
+  await progress?.stage('lamps');
+  let lamps = 0, li = 0;
   for (const r of map.roads) {
+    if (tick) await tick(li++, map.roads.length);
     if (r.kind !== 'street' && r.kind !== 'main') continue;
     const d0 = reach(r);
     if (d0 > Math.max(R.lamps, R.poles)) continue;
@@ -492,6 +506,7 @@ export function buildFruitport(world, ctx) {
   }
 
   // ---- the woods, by kind ---------------------------------------------------------------
+  await progress?.stage('trees');
   const occupied = (x, z, r) => {
     if (map.campus && campusClear(x, z)) return true;
     if (map.buildingAt(x, z, r)) return true;
@@ -550,6 +565,7 @@ export function buildFruitport(world, ctx) {
   };
   if (real) {
     for (let i = 0; i < real.n; i++) {
+      if (tick && (i & 255) === 0) await tick(i, real.n * 2);
       const x = real.x[i] / 10, z = real.z[i] / 10, h = real.h[i] / 4;
       if (Math.hypot(x, z) > TR) continue;
       if (occupied(x, z, 0.8)) continue;
@@ -583,6 +599,7 @@ export function buildFruitport(world, ctx) {
   const inCore = (x, z) => real && map.canopyAt(x, z) >= 0;
 
   for (let gz = -TR; gz < TR; gz += step) {
+    if (tick) await tick(real ? real.n + (gz + TR) / (2 * TR) * real.n : (gz + TR) / (2 * TR), real ? real.n * 2 : 1);
     for (let gx = -TR; gx < TR; gx += step) {
       const x = gx + rng.float(-2.6, 2.6), z = gz + rng.float(-2.6, 2.6);
       if (Math.hypot(x, z) > TR || inCore(x, z)) continue;
@@ -609,6 +626,7 @@ export function buildFruitport(world, ctx) {
   }
 
   // ---- landmarks for the story --------------------------------------------------------
+  await progress?.stage('landmarks');
   const home = built.get(homeB), walt = built.get(waltB), ruth = built.get(ruthB);
   if (!home.porchLamp) {
     const fwdH = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), home.rot);

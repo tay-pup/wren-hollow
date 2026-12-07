@@ -396,6 +396,15 @@ export function buildCampus(world, ctx, campus) {
         [cx + ux * a + nx * b, y, cz + uz * a + nz * b], [cx - ux * a + nx * b, y, cz - uz * a + nz * b], [0, 1, 0]);
     }
   }
+  // yellow pads where the 6th Ave sidewalk ramps down across the two lot entrances
+  // (the loop entrance and the south one by the Street View pano): one each side of
+  // each drive, at the edges of the traced paving. 6th Ave runs from x -135.2 at
+  // z -110 to -136.1 at z -20; its school-side walk is centred 5.4 m west of that.
+  for (const z of [-112.2, -88.5, -35.5, -19.5]) {
+    const x = -135.2 - ((z + 110) / 90) * 0.9 - 5.4, y = H(x, z) + 0.135, wb = cell(x, z);
+    wb.paint('#d8b21e', SURF.concrete, 0);
+    wb.quadOut([x - 0.7, y, z - 0.45], [x + 0.7, y, z - 0.45], [x + 0.7, y, z + 0.45], [x - 0.7, y, z + 0.45], [0, 1, 0]);
+  }
   // light poles along the front walk
   for (const [x, z] of [[-196, -80], [-196, -106]]) buildLotLight(cell(x, z), x, H(x, z), z, ctx, { heads: 1, dir: Math.PI / 2 });
 }

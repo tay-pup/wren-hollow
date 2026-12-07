@@ -46,16 +46,22 @@ export class World {
 
   // The real map (Fruitport, docs/world/CITY.md). If it can't load, the old
   // invented valley is built instead, so the game always starts.
-  async load() {
+  // progress: core/LoadProgress.js (optional; the loading screen)
+  async load(progress = null) {
     try {
-      this.map = await MapData.load();
+      await progress?.stage('map');
+      let got = 0;
+      const EXPECT = 14.5e6;   // the map files, bytes (re-measure when the map is rebuilt)
+      this.map = await MapData.load(undefined, progress ? (d) => { got += d; progress.set(got / EXPECT); } : null);
+      await progress?.stage('models');
       this.terrain = new Terrain({ map: this.map });
       // downloaded building models (local only; none is fine), before anything is drawn
       // Chromebook: only the story houses (the downloaded models run 12k-100k triangles
       // each); every other house there is built from the map data
       const tier = this.game.settings.tier;
       loadSurfaceTextures();   // siding, shingle, brick and plank scans (fade in when ready)
-      this.modelScenes = await loadModelScenes(tier, tier === 'chromebook' ? ['suburban_v2', 'ranch_style', 'old_wooden_enterable'] : undefined);
+      this.modelScenes = await loadModelScenes(tier, tier === 'chromebook' ? ['suburban_v2', 'ranch_style', 'old_wooden_enterable'] : undefined,
+        progress ? (n, of) => progress.set(n / of) : null);
     } catch (e) {
       console.warn('[world] map failed to load, building the old valley', e);
       this.map = null;
@@ -178,7 +184,7 @@ export class World {
     return { texture: tex, rect: new THREE.Vector4(P.x0, P.z0, n * cell, n * cell) };
   }
 
-  build() {
+  async build(progress = null) {
     const r = this.game.renderer;
     this.mat = createWorldMaterial(this.lights);
     this.treeMat = createWorldMaterial(this.lights, { wind: 1 });
@@ -191,17 +197,22 @@ export class World {
     const s = this.game.settings;
     this.terrain.detail = s.get('terrainDetail');
     this.terrain.viewDist = s.get('viewDistance');
+    await progress?.stage('terrain');
     this.terrain.build(this.scene, this.terrainMat);
     const tTerrain = lap();
     const ctx = { lights: this.lights, colliders: this.colliders, world: this, group: null };
-    if (this.map) buildFruitport(this, ctx);
+    if (this.map) await buildFruitport(this, ctx, progress);
     else buildAlder(this, ctx);
     const tTown = lap();
     if (!this.map) buildForest(this, ctx);
     const tForest = lap();
 
     // Static cells -> one mesh each.
+    await progress?.stage('meshes');
+    let nCell = 0;
+    const cellCount = this.cells.size;
     for (const [, b] of this.cells) {
+      if (progress && (++nCell & 15) === 0) await progress.tick(nCell / cellCount);
       if (b.vertexCount === 0) continue;
       const mesh = new THREE.Mesh(b.build(), this.mat);
       mesh.matrixAutoUpdate = false;
@@ -228,6 +239,7 @@ export class World {
     this.lights.buildGlows();
     this.weather = new Weather(this.game);
     // Fine terrain around the start, so the first frame has no coarse tiles.
+    await progress?.stage('settle');
     this.terrain.settle(this.spawnPoint);
     const tTiles = lap();
     s.onChange((key, value) => {
