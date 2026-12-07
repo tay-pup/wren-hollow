@@ -10,16 +10,16 @@ updating it and pushing.** Local sessions: `git pull` first.
 ## Newest (2026-12-06): rooms behind the windows, real textures on the houses
 The owner OK'd fake rooms behind the windows of houses you can't enter, with full rooms
 only in the story houses.
-- **Rooms behind windows** (, ): every glass
+- **Rooms behind windows** (`render/shaders/rooms.js`, `windowRoom`): every glass
   surface (SURF.glass, id 12) is interior-mapped. A room 4.2 x 2.8 x 3.6 m in the window's
   frame, with wallpaper or panelling, carpet or boards, a piece of furniture, a picture, a
   doorway, a lamp (lit windows: surf.x is the strength, vColor the colour), corner shading
   and some sheer curtains. Hashed per room. Dark rooms read dimly by day. Past 220 m it's
-  just the average colour. Lit windows in ,  and the far
-   are glass now (the old curtain quads are gone).
-- **Scanned textures** (, ): CC0
+  just the average colour. Lit windows in `house.js`, `footprint.js` and the far
+  `buildBlock` are glass now (the old curtain quads are gone).
+- **Scanned textures** (`render/SurfaceTextures.js`, `shaders/surfaceTex.js`): CC0
   ambientCG siding, shingles, brick and planks (colour and normal, 512 px,
-  , ledger REFERENCES.md §5). One texture array, planar-mapped
+  `assets/textures/surfaces/`, ledger REFERENCES.md §5). One texture array, planar-mapped
   along each wall or roof. The paint colour stays and the scan adds grain and relief. It
   fades in when loaded. Only on snowDetail >= 1, so Chromebook keeps the procedural detail
   (checked: it compiles and shows no change there).
