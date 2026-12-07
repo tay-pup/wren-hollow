@@ -28,7 +28,9 @@ logos: the high school is **Wren Hollow High**; the tower reads **WHHS**.
 | Stadium | `campusTrace.js` `STADIUM`, `campus.js` | A standard 400 m asphalt track with eight lanes around the OSM football pitch; a snowed-over infield; home stands with a press box; four light towers; goalposts. |
 | Bus yard and garage | `campus.js`, `school.js` `buildBusGarage` | About 30 buses nose-in along the stadium fence. The garage is a metal hall with six overhead doors on its yard face, plus the lower wing on the OSM outline. Containers sit to its west. |
 | Ball fields | `campus.js` | Baseball and softball each get a backstop, foul fences, dugouts, an outfield fence and small bleachers. Tennis courts are fenced, and soccer has its goals. |
-| Back field | `campusTrace.js` `BACK_FENCE` | A four-foot chain-link fence across the open field, between the middle school playground and the high school practice fields. |
+| Back field | `campusTrace.js` `BACK_FENCE`, `CAMPUS_DRIVES` | A four-foot chain-link fence across the open field, between Edgewood's playground and the high school practice fields. The service drive (not in OSM) curves up past it to a turnaround loop, with a spur to Edgewood. |
+| Edgewood Elementary | `school.js` `buildElementary` | (−282, −318) on Pontaluna, right behind the high school's back field. A long one-storey building in buff brick under a brown fascia, with a window ribbon. The gym and multipurpose room rise as two taller brick masses. An entrance canopy, a flag and a sign face the Pontaluna lot. The playground behind it (`ELEM_PLAY`) has five play structures and six swing sets in the wood-chip beds from the aerial. |
+| Middle school | `school.js` `buildMiddleSchool` | (−845, −263), west along Pontaluna, with the baseball field between it and the high school. A comb of one-storey orange-tan brick wings under a deep blue fascia, with three tall brick masses. A blue-framed glass entrance sits at the west end of the front block, under a blank name panel, with a flag beside it. A sign stands in a planted island in the front lot, and five buses are parked in the east lot. |
 
 ## Checked angles (2026-12-06, Chromebook tier)
 - From 6th Ave, against the Street View front, and from the front lot.
@@ -36,11 +38,12 @@ logos: the high school is **Wren Hollow High**; the tower reads **WHHS**.
 - The whole campus from above, against NAIP.
 - The stadium from above the home stands.
 - The bus yard and the garage doors.
-- From behind the high school toward the middle school.
+- From behind the high school toward Edgewood, over the fence and the playground.
+- Edgewood and the middle school from Pontaluna, against their Street Views.
 - The front lot at night.
 
 ## Still to do
-- The middle school and Edgewood Elementary, to the same standard: their own
-  references, buildings, playgrounds and lots.
-- The middle school playground: wood-chip beds with play structures and swings, a
-  basketball court, and a shed pad (`back.png` area, x −470..−290, z −330..−250).
+- The middle school's back (practice field, a shed) and its west-front playground (a
+  blue-green play surface) haven't been checked from the ground yet.
+- Edgewood's shed pad and its round sand bed (tetherball?).
+- Farther angles at night.

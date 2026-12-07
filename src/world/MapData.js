@@ -1,4 +1,4 @@
-import { FRONT_PAVE, FRONT_ISLANDS, STADIUM, stadiumDist } from './regions/campusTrace.js';
+import { FRONT_PAVE, FRONT_ISLANDS, STADIUM, stadiumDist, CAMPUS_DRIVES } from './regions/campusTrace.js';
 import { fbm2, noise2, smoothstep } from '../core/rng.js';
 
 // The real map (docs/world/CITY.md): Fruitport Township's terrain, land cover,
@@ -99,6 +99,7 @@ export class MapData {
   static async load(base = 'assets/map/fruitport/') {
     let fp = null, pave = null;
     const json = await fetch(base + 'map.json').then((r) => r.json());
+    if (base.includes('fruitport')) json.roads.push(...CAMPUS_DRIVES.map((r) => ({ ...r, pts: r.pts.map((p) => p.slice()) })));
     const [h, c, d, t, cn] = await Promise.all([
       fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
       fetch(base + 'cover.bin').then((r) => r.arrayBuffer()),

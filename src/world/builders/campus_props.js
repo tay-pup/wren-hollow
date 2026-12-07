@@ -243,3 +243,52 @@ export function buildYoungTree(b, x, y, z, rng) {
   b.paint('#7a6a55', SURF.planks, 0);
   for (const s of [-1, 1]) b.box(x + s * 0.35, y + 0.55, z, 0.04, 1.5, 0.04);
 }
+
+// A playground structure: a deck on posts with a roof, a slide, a climbing wall and a
+// ladder, in the 1990s green-and-tan steel kind. rot turns the whole thing.
+export function buildPlayStructure(b, x, y, z, rot, ctx, rng) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const P = (u, h, v) => [x + u * c + v * s, y + h, z - u * s + v * c];
+  const box = (u, h, v, w, hh, d) => { const [px, py, pz] = P(u, h, v); b.box(px, py, pz, Math.abs(w * c) + Math.abs(d * s), hh, Math.abs(w * s) + Math.abs(d * c)); };
+  b.setAO(y, 1.2, 0.6);
+  // posts at the deck corners, a second deck a step up
+  b.paint('#2f5d3a', SURF.metal, 0);
+  for (const [u, v] of [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6], [3.4, -1.6], [3.4, 1.6]]) { const [px, , pz] = P(u, 0, v); b.cylinder(px, y - 0.2, pz, 0.07, 0.07, 3.6, 6); }
+  b.paint('#8a6b4a', SURF.planks, 0);
+  box(0, 1.5, 0, 3.4, 0.1, 3.4);
+  box(2.5, 1.0, 0, 1.8, 0.1, 3.4);
+  b.clearAO();
+  // the roof: a low red hip on the high deck
+  b.paint('#9b2f2a', SURF.metal, 0);
+  { const [px, , pz] = P(0, 0, 0); b.cylinder(px, y + 3.4, pz, 2.5, 0.1, 0.9, 4, { top: false, bottom: true, phase: Math.PI / 4 - rot }); }
+  // the slide off the high deck, down to the north (local -v)
+  b.paint('#d8b32c', SURF.plain, 0);
+  b.quadOut(P(-0.5, 1.55, -1.7), P(0.5, 1.55, -1.7), P(0.5, 0.35, -4.6), P(-0.5, 0.35, -4.6), [0, 1, 0]);
+  for (const e of [-0.55, 0.55]) b.quadOut(P(e, 1.55, -1.7), P(e, 1.85, -1.7), P(e, 0.65, -4.6), P(e, 0.35, -4.6), [e * c, 0, -e * s]);
+  // a climbing wall on the low deck's end, and railings
+  b.paint('#2a5aa0', SURF.plain, 0);
+  b.quadOut(P(3.45, 0.1, -1.5), P(3.45, 0.1, 1.5), P(3.45, 1.0, 1.5), P(3.45, 1.0, -1.5), [c, 0, -s]);
+  b.paint('#2f5d3a', SURF.metal, 0);
+  for (const v of [-1.65, 1.65]) box(0, 2.4, v, 3.3, 0.06, 0.06);
+  ctx.colliders.addOBox(x + 0.9 * c, z - 0.9 * s, 5.4, 3.6, rot, y, y + 3.6, 'play');
+}
+
+// A swing set: two steel A-frames and a top beam, four belt seats on chains. The
+// beam runs along local u.
+export function buildSwingSet(b, x, y, z, rot, ctx) {
+  const c = Math.cos(rot), s = Math.sin(rot), L = 7.2, H = 3.1;
+  const P = (u, h, v) => [x + u * c + v * s, y + h, z - u * s + v * c];
+  b.paint('#7e8489', SURF.metal, 0);
+  const tube = (p, q, r) => b.tube([new THREE.Vector3(...p), new THREE.Vector3(...q)], [r, r], 6, { capEnd: true });
+  for (const u of [-L / 2, L / 2]) { tube(P(u, -0.2, -1.4), P(u, H, 0), 0.05); tube(P(u, -0.2, 1.4), P(u, H, 0), 0.05); }
+  tube(P(-L / 2 - 0.1, H, 0), P(L / 2 + 0.1, H, 0), 0.055);
+  for (let k = 0; k < 4; k++) {
+    const u = -L / 2 + 0.9 + k * ((L - 1.8) / 3);
+    b.paint('#5c6166', SURF.metal, 0);
+    for (const e of [-0.24, 0.24]) tube(P(u + e, H, 0), P(u + e, 0.5, 0), 0.008);
+    b.paint('#1d1f21', SURF.plain, 0);
+    const [px, py, pz] = P(u, 0.47, 0);
+    b.box(px, py, pz, Math.abs(0.55 * c) + Math.abs(0.18 * s), 0.04, Math.abs(0.55 * s) + Math.abs(0.18 * c));
+  }
+  for (const u of [-L / 2, L / 2]) { const [px, , pz] = P(u, 0, 0); ctx.colliders.addOBox(px, pz, 0.2, 2.8, rot, y, y + H, 'swing'); }
+}

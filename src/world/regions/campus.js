@@ -1,11 +1,12 @@
 import { RNG } from '../../core/rng.js';
 import { SURF } from '../../render/GeometryBuilder.js';
-import { buildHighSchool, buildBusGarage } from '../builders/school.js';
-import { FRONT_PAVE, FRONT_ISLANDS, FRONT_WALK, FRONT_AISLES, FRONT_LOT_NORTH, STADIUM, BACK_FENCE } from './campusTrace.js';
+import { buildHighSchool, buildBusGarage, buildElementary, buildMiddleSchool } from '../builders/school.js';
+import { FRONT_PAVE, FRONT_ISLANDS, FRONT_WALK, FRONT_AISLES, FRONT_LOT_NORTH, STADIUM, BACK_FENCE, ELEM_PLAY } from './campusTrace.js';
 import { buildCar } from '../builders/props.js';
 import {
   buildChainFence, buildSchoolBus, buildBleachers, buildGoalpost, buildSoccerGoal,
   buildTennisNet, buildDugout, buildLotLight, buildSnowPile, buildYoungTree,
+  buildPlayStructure, buildSwingSet,
 } from '../builders/campus_props.js';
 
 // The school campus along Pontaluna Rd and 6th Ave (docs/world/SCHOOLS.md): Wren
@@ -28,11 +29,18 @@ const HS = { cx: -260, cz: -95, area: 15511 };
 const DROP = [{ cx: -184, cz: -59, area: 2558 }, { cx: -246, cz: -81, area: 16206 }];
 // the bus garage: OSM's outline (with a height) is built; the lidar duplicate goes
 const GARAGE = { cx: -633, cz: -54, area: 1739 };
+// Edgewood Elementary: its long main building and the west classroom wing
+const ELEM = { cx: -325, cz: -327, area: 7292 }, ELEM_WEST = { cx: -412, cz: -325, area: 1963 };
+// the middle school, west along Pontaluna
+const MIDDLE = { cx: -845, cz: -263, area: 11164 };
 const same = (b, k) => Math.abs(b.cx - k.cx) < 4 && Math.abs(b.cz - k.cz) < 4 && Math.abs(b.area - k.area) < k.area * 0.05;
 
 // 'hs' for the high school, 'drop' for an outline that isn't there any more, else null
 export function campusBuilding(b) {
   if (same(b, HS)) return 'hs';
+  if (same(b, ELEM)) return 'elem';
+  if (same(b, MIDDLE)) return 'middle';
+  if (same(b, ELEM_WEST)) return 'elem_west';
   if (Math.hypot(b.cx - GARAGE.cx, b.cz - GARAGE.cz) < 5 && Math.abs(b.area - GARAGE.area) < 120) return b.h > 0 ? 'garage' : 'drop';
   for (const k of DROP) if (same(b, k)) return 'drop';
   return null;
@@ -42,6 +50,8 @@ export function buildSchoolBuilding(world, b, ctx, kind = 'hs') {
   let y = Infinity;
   for (const [px, pz] of b.pts) y = Math.min(y, world.heightAt(px, pz));
   if (kind === 'garage') buildBusGarage(world.cell(b.cx, b.cz), b.pts, y, ctx);
+  else if (kind === 'middle') buildMiddleSchool(world.cell(b.cx, b.cz), b.pts, y, new RNG(360), ctx);
+  else if (kind === 'elem' || kind === 'elem_west') buildElementary(world.cell(b.cx, b.cz), b.pts, y, new RNG(kind === 'elem' ? 358 : 359), ctx, kind === 'elem' ? 'main' : 'west');
   else buildHighSchool(world.cell(b.cx, b.cz), b.pts, y, new RNG(357), ctx);
 }
 
@@ -105,6 +115,13 @@ export function buildCampus(world, ctx, campus) {
   for (let i = 0; i + 1 < BACK_FENCE.length; i++) {
     const [a, c] = [BACK_FENCE[i], BACK_FENCE[i + 1]];
     buildChainFence(cell((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), [a, c], 1.2, ctx, H);
+  }
+
+  // ---- the Edgewood Elementary playground
+  for (const p of ELEM_PLAY) {
+    const y = H(p.x, p.z);
+    if (p.kind === 'structure') buildPlayStructure(cell(p.x, p.z), p.x, y, p.z, p.rot, ctx, rng);
+    else buildSwingSet(cell(p.x, p.z), p.x, y, p.z, Math.PI / 2, ctx);
   }
 
   // ---- pitches
@@ -302,6 +319,8 @@ export function buildCampus(world, ctx, campus) {
     t += 5;
   }
   for (const [x, z, r] of [[-668, -112, 2.3], [-660, -104, 2.3], [-650, -96, 2.35]]) buildSchoolBus(cell(x, z), { x, y: H(x, z), z, rot: r }, ctx, rng);
+  // five buses parked side by side in the middle school's east lot (NAIP)
+  for (let k = 0; k < 5; k++) { const x = -753.5, z = -257.5 + k * 4.5; buildSchoolBus(cell(x, z), { x, y: H(x, z), z, rot: Math.PI / 2 + 0.3 + rng.float(-0.03, 0.03) }, ctx, rng); }
   // shipping containers west of the garage
   const cb = cell(-697, -95);
   for (let k = 0; k < 5; k++) {

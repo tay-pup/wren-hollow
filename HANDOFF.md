@@ -30,8 +30,12 @@ school. Full write-up: `docs/world/SCHOOLS.md`.
   - `MapData.paveCampus` paves the OSM lots, the traced front and the track.
   - `fetch_lpc.mjs` takes an optional box.
   - `campusClear()` keeps 2016 lidar trees off newer pavement.
-- **Next:** the middle school and Edgewood Elementary to the same standard (the owner
-  asked), then back to the interior plan below.
+- **Edgewood Elementary** (the long buff-brick school on Pontaluna right behind the HS
+  back field, `buildElementary`) has its playground. The **middle school** (west along
+  Pontaluna, `buildMiddleSchool`) is orange-tan brick with a blue fascia, an entrance,
+  a sign island and buses. Both were checked against Street View.
+- **Next:** the remaining angles in SCHOOLS.md "Still to do", then back to the
+  interior plan below.
 
 ## Earlier (2026-12-06): rooms behind the windows, real textures on the houses
 The owner OK'd fake rooms behind the windows of houses you can't enter, with full rooms

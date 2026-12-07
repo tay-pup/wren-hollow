@@ -129,7 +129,7 @@ function walls(pts, y0, y1, ctx) {
 }
 
 // A walled block: base stone, brick, bands, parapet, flat roof
-function block(b, pts, y, h, { body = BRICK, bodySurf = SURF.brick, top = null, topH = 0, clerestory = false, win = null } = {}) {
+function block(b, pts, y, h, { body = BRICK, bodySurf = SURF.brick, top = null, topH = 0, clerestory = false, win = null, trim = BLUE_DARK } = {}) {
   b.setAO(y, 1.6, 0.5);
   band(b, pts, y - 1.2, y + 0.9, STONE, SURF.concrete);        // buff stone base (and footing)
   const bodyTop = top ? y + h - topH : y + h;
@@ -138,8 +138,8 @@ function block(b, pts, y, h, { body = BRICK, bodySurf = SURF.brick, top = null, 
   band(b, pts, y + 3.4, y + 3.75, STONE, SURF.concrete, 0.02);  // band at the window heads
   if (top) {
     band(b, pts, bodyTop, y + h, top, SURF.metal, 0.06);         // metal panel cladding
-    b.paint(BLUE_DARK, SURF.metal, 0);
-    band(b, pts, bodyTop - 0.12, bodyTop, BLUE_DARK, SURF.metal, 0.1);
+    b.paint(trim, SURF.metal, 0);
+    band(b, pts, bodyTop - 0.12, bodyTop, trim, SURF.metal, 0.1);
     if (clerestory) windows(b, pts, bodyTop + topH * 0.3, topH * 0.4, 2.6, 2.75);
   }
   if (win) windows(b, pts, y + 1.0, win.h, win.w, win.spacing, win.skip);
@@ -347,4 +347,95 @@ export function buildBusGarage(b, pts, y, ctx) {
   // a man door and a wall pack light by it
   b.paint('#5a6066', SURF.metal, 0);
   b.quadOut(P(w / 2 + 0.06, 4, 0), P(w / 2 + 0.06, 5, 0), P(w / 2 + 0.06, 5, 2.1), P(w / 2 + 0.06, 4, 2.1), [c, 0, -s]);
+}
+
+// Edgewood Elementary (NAIP aerial and the Street View from Pontaluna): a long
+// one-storey building of buff brick under a deep brown metal fascia, a ribbon of
+// windows, and two taller windowless brick masses, the gym and the multipurpose room,
+// rising out of it. The entrance faces Pontaluna (north), with a canopy, a flag and
+// a sign; the playground is behind it (campus.js). part: 'main' (the long east
+// building, which also gets the tall masses and
+// the entrance) or 'west' (the west classroom wing).
+const EL_BRICK = '#b39a74', EL_FASCIA = '#5a4434', EL_TALL = '#a88d68';
+export function buildElementary(b, pts, y, rng, ctx, part) {
+  block(b, pts, y, 4.6, { body: EL_BRICK, top: EL_FASCIA, topH: 1.0, trim: '#3e2f25', win: { h: 1.9, w: 2.8, spacing: 3.6 } });
+  pilasters(b, pts, y + 0.9, y + 3.6, 7.2);
+  rooftop(b, pts, y + 4.6, rng, part === 'main' ? 14 : 6);
+  walls(pts, y - 2, y + 6, ctx);
+  if (part !== 'main') return;
+  // the gym and the multipurpose room
+  for (const [x0, x1, z0, z1, h] of [[-351, -331.5, -343, -326.5, 8.2], [-262.5, -246, -350.5, -304, 8.8]]) {
+    const r = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    block(b, r, y, h, { body: EL_TALL, top: EL_FASCIA, topH: 0.9, trim: '#3e2f25' });
+    pilasters(b, r, y + 0.9, y + h - 0.9, 6);
+    rooftop(b, r, y + h, rng, 2);
+    walls(r, y - 2, y + h + 1, ctx);
+  }
+  // the entrance: a flat brown canopy on four posts over the front doors, west of the
+  // gym block, with the flag and a low sign in the bed by the lot
+  const ex = -340, ez = -343.5;
+  b.paint('#20262b', SURF.glass, 0);
+  b.quadOut([ex - 3, y, ez - 0.05], [ex + 3, y, ez - 0.05], [ex + 3, y + 2.6, ez - 0.05], [ex - 3, y + 2.6, ez - 0.05], [0, 0, -1]);
+  b.paint('#6d7276', SURF.metal, 0);
+  for (const dx of [-3, -1, 1, 3]) b.box(ex + dx, y + 1.3, ez - 0.1, 0.1, 2.6, 0.08);
+  b.paint(EL_FASCIA, SURF.metal, 0);
+  b.box(ex, y + 3.25, ez - 3.2, 9, 0.5, 6.4);
+  b.paint('#6d7276', SURF.metal, 0);
+  for (const dx of [-4.2, 4.2]) {
+    b.cylinder(ex + dx, y, ez - 6.0, 0.14, 0.14, 3.0, 8);
+    ctx.colliders.addCircle(ex + dx, ez - 6.0, 0.16, y, y + 3, 'column');
+  }
+  flagpole(b, -343, y, -353, 9.5, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  b.paint(STONE, SURF.concrete, 0);
+  b.block(-332, y, -354.5, 3.4, 0.5, 0.5);
+  b.paint(EL_BRICK, SURF.brick, 0);
+  b.block(-332, y + 0.5, -354.5, 2.8, 1.3, 0.4);
+  b.paint('#101418', SURF.metal, 0);
+  b.box(-332, y + 1.2, -354.72, 2.3, 0.9, 0.02);
+  ctx.colliders.addBox(-332, -354.5, 3.4, 0.5, y, y + 1.8, 'sign');
+}
+
+// The middle school, west along Pontaluna (NAIP aerial and the Street View): a comb
+// of one-storey wings in orange-tan brick under a deep blue fascia, with three tall
+// two-storey brick masses (the front classroom blocks and the gym at the back). The
+// entrance is a blue-framed glass portal at the west end of the tall front block,
+// under a blue name panel (left blank: no real names), with a flag beside it and a
+// sign in a planted island out in the lot.
+const MID_BRICK = '#b1764e', MID_BLUE = '#26468f';
+export function buildMiddleSchool(b, pts, y, rng, ctx) {
+  block(b, pts, y, 5.0, { body: MID_BRICK, top: MID_BLUE, topH: 1.0, trim: '#1b3168', win: { h: 1.8, w: 2.6, spacing: 4.8 } });
+  pilasters(b, pts, y + 0.9, y + 4.0, 8);
+  rooftop(b, pts, y + 5.0, rng, 12);
+  walls(pts, y - 2, y + 6, ctx);
+  for (const [x0, x1, z0, z1] of [[-913, -851.5, -322, -301], [-839.5, -779.5, -316, -286], [-839.5, -782.5, -241, -205]]) {
+    const r = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    block(b, r, y, 9.2, { body: MID_BRICK, top: MID_BLUE, topH: 1.3, trim: '#1b3168', win: { h: 1.6, w: 2.4, spacing: 7.5 } });
+    pilasters(b, r, y + 0.9, y + 7.9, 7.5);
+    rooftop(b, r, y + 9.2, rng, 3);
+    walls(r, y - 2, y + 10, ctx);
+  }
+  // the entrance on the front block's north face
+  const ex = -827, ez = -316;
+  b.paint(MID_BLUE, SURF.metal, 0);
+  b.box(ex, y + 2.5, ez - 0.35, 6.4, 5.0, 0.7);
+  b.paint('#1d2328', SURF.glass, 0);
+  b.quadOut([ex - 2.6, y, ez - 0.72], [ex + 2.6, y, ez - 0.72], [ex + 2.6, y + 3.9, ez - 0.72], [ex - 2.6, y + 3.9, ez - 0.72], [0, 0, -1]);
+  b.paint('#c9ccd0', SURF.metal, 0);
+  for (const dx of [-1.3, 0, 1.3]) b.box(ex + dx, y + 1.95, ez - 0.75, 0.08, 3.9, 0.05);
+  b.box(ex, y + 2.3, ez - 0.75, 5.2, 0.08, 0.05);
+  b.paint('#1b3168', SURF.metal, 0);
+  b.box(ex, y + 6.6, ez - 0.1, 9.5, 1.6, 0.25);   // the name panel, blank
+  flagpole(b, ex - 6, y, ez - 4, 10, ['#b22234', '#ffffff', '#b22234', '#ffffff', '#3c3b6e'], ctx);
+  // the sign in its planted island by the lot entrance
+  const sx = -826, sz = -362;
+  b.paint('#a3a39c', SURF.concrete, 0);
+  b.cylinder(sx, y - 0.3, sz, 3.0, 3.0, 0.45, 16);
+  b.paint('#e6ebf1', SURF.snow, 0);
+  b.cylinder(sx, y + 0.15, sz, 2.9, 2.4, 0.12, 16);
+  b.paint(STONE, SURF.concrete, 0);
+  b.block(sx, y + 0.2, sz, 0.6, 2.4, 0.6);
+  b.paint('#101418', SURF.metal, 0);
+  b.box(sx, y + 1.9, sz, 0.5, 1.0, 1.6);
+  ctx.colliders.addCircle(sx, sz, 3.0, y - 1, y + 0.3, 'curb');
+  ctx.colliders.addCircle(sx, sz, 0.5, y, y + 2.6, 'sign');
 }

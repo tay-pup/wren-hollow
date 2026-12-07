@@ -45,10 +45,42 @@ export function stadiumDist(x, z) {
   return Math.hypot(s, t);
 }
 
-// Ground built over after the 2016 lidar (the new high school's front and the
-// stadium): no measured or seeded tree stands here.
+// The fence across the open field behind the high school: four-foot chain-link
+// between Edgewood Elementary's playground (north) and the high school's practice
+// fields (south), turning down along the stadium side at its west end. Not in OSM.
+export const BACK_FENCE = [[-448.4, -232.8], [-453.8, -249], [-372, -249.4], [-290, -249.2]];
+
+// The service drive OSM doesn't have: from the high school's west side it curves up
+// past the back field to a turnaround loop, with a spur north to Edgewood
+// and a leg east to the high school's east lot. Map roads (kind 'drive', 7 m).
+const loop = [];
+for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2 + Math.PI; loop.push([+(-247.5 + Math.cos(a) * 13.5).toFixed(1), +(-239.5 + Math.sin(a) * 13.5).toFixed(1)]); }
+export const CAMPUS_DRIVES = [
+  { kind: 'drive', cls: 'service', w: 7, pts: [[-360, -100], [-339, -136], [-312, -163], [-288, -184], [-270, -202], [-259.5, -217], [-261, -239.5]] },
+  { kind: 'drive', cls: 'service', w: 7, pts: loop },
+  { kind: 'drive', cls: 'service', w: 7, pts: [[-236, -232], [-225, -226.6], [-208.5, -226.6]] },
+  { kind: 'drive', cls: 'service', w: 6, pts: [[-261, -252], [-264, -270], [-264, -304]] },
+];
+
+// The Edgewood Elementary playground behind the building (NAIP): wood-chip beds, each with
+// a play structure or a swing set (the swing beams run north-south in the aerial).
+export const ELEM_PLAY = [
+  { kind: 'structure', x: -337.5, z: -296.5, rot: 0.2 }, { kind: 'structure', x: -354, z: -278.5, rot: 1.4 },
+  { kind: 'structure', x: -272, z: -293.5, rot: -0.3 }, { kind: 'structure', x: -312, z: -266.5, rot: 0.9 },
+  { kind: 'structure', x: -277.5, z: -265, rot: 2.6 },
+  { kind: 'swings', x: -370.5, z: -272.5 }, { kind: 'swings', x: -383, z: -280 }, { kind: 'swings', x: -383, z: -264 },
+  { kind: 'swings', x: -294, z: -274 }, { kind: 'swings', x: -295.5, z: -259 }, { kind: 'swings', x: -345.6, z: -266 },
+];
+
+// Ground built over after the 2016 lidar (the new high school's front, the
+// stadium and the service drive): no measured or seeded tree stands here.
 export function campusClear(x, z) {
-  if (x < -660 || x > -130 || z < -200 || z > -10) return false;
+  if (x < -660 || x > -130 || z < -320 || z > -10) return false;
+  for (const r of CAMPUS_DRIVES) for (let i = 0; i + 1 < r.pts.length; i++) {
+    const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r.w / 2 + 1.5) return true;
+  }
   if (stadiumDist(x, z) < STADIUM.r0 + STADIUM.lanes * STADIUM.lane + 4) return true;
   let c = false;
   for (let i = 0, j = FRONT_PAVE.length - 1; i < FRONT_PAVE.length; j = i++) {
@@ -57,8 +89,3 @@ export function campusClear(x, z) {
   }
   return c;
 }
-
-// The fence across the open field behind the high school: four-foot chain-link
-// between the middle school's playground (north) and the high school's practice
-// fields (south), turning down along the stadium side at its west end. Not in OSM.
-export const BACK_FENCE = [[-448.4, -232.8], [-453.8, -249], [-372, -249.4], [-290, -249.2]];

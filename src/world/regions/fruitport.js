@@ -354,7 +354,7 @@ export function buildFruitport(world, ctx) {
     // the school campus: the high school has its own builder; old outlines are dropped
     const campusKind = map.campus ? campusBuilding(b) : null;
     if (campusKind === 'drop') continue;
-    if (campusKind === 'hs' || campusKind === 'garage') { buildSchoolBuilding(world, b, { ...ctx, group: groupOf(b.cx, b.cz) }, campusKind); simple++; continue; }
+    if (campusKind && campusKind !== 'drop') { buildSchoolBuilding(world, b, { ...ctx, group: groupOf(b.cx, b.cz) }, campusKind); simple++; continue; }
     const rot = Math.PI / 2 - b.face;                    // the front (local +z) points at the street
     const y = Math.min(world.heightAt(b.cx, b.cz), world.heightAt(b.cx + 3, b.cz), world.heightAt(b.cx - 3, b.cz), world.heightAt(b.cx, b.cz + 3), world.heightAt(b.cx, b.cz - 3));
     const brng = new RNG(Math.round(b.cx * 7 + b.cz * 13));
