@@ -7,6 +7,8 @@ import { buildHouse2 } from '../builders/house2.js';
 import { buildStreetLamp, buildPowerPole, buildWires, buildTransformer } from '../builders/utility.js';
 import { buildTrashCan, buildMailbox } from '../builders/props.js';
 import { buildFootprint } from '../builders/footprint.js';
+import { MODELS, bakeModel, placeModel } from '../Models.js';
+import { toLocal } from '../wings.js';
 import { makeBareTree, makeShrub, makePine, makeSnag } from '../builders/trees.js';
 import { isForest, isDeveloped } from '../MapData.js';
 
@@ -44,7 +46,10 @@ const _v = {};
 // lanes: a road with traffic. The position across it (0 at o0, 1 at o1) goes into
 // the surface id, 1.6..2.4 (all still asphalt), so the snow shader can lay tyre
 // tracks per lane and plough berms at the edges (render/WorldMaterial.js).
-function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn = null, lanes = false) {
+// junction(x, z): 0..1, how far into a crossing road a corner is. It goes into the
+// surface's x as a negative number (positive x is emissive), so the shader opens the
+// berms and evens out the tracks where roads meet, as a plough leaves a crossing.
+function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn = null, lanes = false, junction = null) {
   const n = pts.length;
   if (n < 2) return;
   // miter normals at the vertices
@@ -92,6 +97,7 @@ function band(world, pts, o0, o1, yOff, color, surf, step, skip = null, heightFn
             const px = cell.pos[v * 1.5], pz = cell.pos[v * 1.5 + 2];
             const onB = (px - A[0]) ** 2 + (pz - A[2]) ** 2 > 1e-6 && (px - D[0]) ** 2 + (pz - D[2]) ** 2 > 1e-6;
             cell.srf[v + 1] = 1.6 + 0.8 * ((onB ? ob : oa) - o0) / (o1 - o0);
+            if (junction) cell.srf[v] = -junction(px, pz);
           }
         }
       }
@@ -183,6 +189,7 @@ export function buildFruitport(world, ctx) {
   // ---- roads ---------------------------------------------------------------------------
   const COLORS = { highway: '#2b2b2e', ramp: '#2b2b2e', main: '#28282b', street: '#26262a', drive: '#2f2e2c', track: '#3b3228', path: '#4b473f' };
   const LIFT = { highway: 0.08, ramp: 0.075, main: 0.07, street: 0.06, drive: 0.05, track: 0.045, path: 0.04 };
+  const TRAFFIC = ['street', 'main', 'highway', 'ramp'];
   const isSmall = (k) => k === 'drive' || k === 'track' || k === 'path';
   const reach = (r) => {
     let m = Infinity;
@@ -208,10 +215,15 @@ export function buildFruitport(world, ctx) {
       hf = (x, z) => ha + (hb - ha) * Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (L * L)));
     }
     const lanes = surf === SURF.asphalt && !isSmall(r.kind);
-    band(world, r.pts, -r.half, r.half, LIFT[r.kind] || 0.05, COLORS[r.kind] || COLORS.street, surf, step, null, hf, lanes);
-    // centre line on main roads and highways
+    // where another road crosses or joins: 1 on it, fading out over 4 m past its edge
+    const crossing = (x, z) => {
+      const d = map.nearestRoad(x, z, { exclude: r, kinds: TRAFFIC }, near).d;
+      return d <= 0 ? 1 : d >= 4 ? 0 : 1 - d / 4;
+    };
+    band(world, r.pts, -r.half, r.half, LIFT[r.kind] || 0.05, COLORS[r.kind] || COLORS.street, surf, step, null, hf, lanes, lanes && dmin < 2500 ? crossing : null);
+    // centre line on main roads and highways (not across the roads it meets)
     if ((r.kind === 'main' || r.kind === 'highway') && dmin < 2500) {
-      const dash = (x, z) => (Math.floor((x * 0.7 + z * 0.7) / 3) % 3 !== 0);
+      const dash = (x, z) => (Math.floor((x * 0.7 + z * 0.7) / 3) % 3 !== 0) || crossing(x, z) > 0.5;
       band(world, r.pts, -0.07, 0.07, (LIFT[r.kind] || 0.05) + 0.012, '#8a7836', SURF.plain, 3, dash, hf);
     }
     // sidewalks along streets in the built-up village
@@ -250,14 +262,93 @@ export function buildFruitport(world, ctx) {
     world.addCullable(mesh);
   }
 
-  // ---- buildings -----------------------------------------------------------------------
   const groupOf = (x, z) => (Math.hypot(x - homeB.cx, z - homeB.cz) < 90 ? 'alder:0' : `fp:${Math.floor(x / 300)},${Math.floor(z / 300)}`);
+
+  // ---- downloaded models (world/Models.js): which footprint gets which -------------------
+  // Owner's picks (2026-12-06): #17 for home, the ranch for Walt, the old wooden house
+  // for Ruth, two abandoned ones beside Ruth's, the 1950s plan-book houses and the
+  // other picks on the houses around home (each at most twice, never side by side),
+  // and a model per gas station. Local files only: whatever is missing is data-built.
+  const scenes = world.modelScenes || {};
+  const bakedModels = new Map();
+  const bakeOf = (id) => {
+    if (!scenes[id]) return null;
+    if (!bakedModels.has(id)) bakedModels.set(id, bakeModel(scenes[id], MODELS[id], ctx.lights));
+    return bakedModels.get(id);
+  };
+  // the footprint's size in its house frame (local x along the street)
+  const frameSize = (b, rot) => {
+    if (!b.pts) return { w: b.w, d: b.d };
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [lx, lz] of toLocal(b.pts, b.cx, b.cz, rot)) { a0 = Math.min(a0, lx); a1 = Math.max(a1, lx); b0 = Math.min(b0, lz); b1 = Math.max(b1, lz); }
+    return { w: a1 - a0, d: b1 - b0 };
+  };
+  const modelFor = new Map();
+  const want = (b, id) => { if (b && scenes[id] && !modelFor.has(b)) modelFor.set(b, id); };
+  want(homeB, 'suburban_v2');
+  want(waltB, 'ranch_style');
+  want(ruthB, 'old_wooden_enterable');
+  if (ruthB) {
+    const byRuth = B.filter((b) => houseLike(b) && b.pts && !story.has(b) && b.area > 60 && dist(b, ruthB.cx, ruthB.cz) < 140)
+      .sort((p, q) => dist(p, ruthB.cx, ruthB.cz) - dist(q, ruthB.cx, ruthB.cz));
+    want(byRuth[0], 'abandoned_house');
+    want(byRuth[1], 'old_wooden_house');
+  }
+  {
+    const gen = ['american_house', 'mayflower_371', 'mayflower_39', 'glenwood_45', 'glenwood_45r3', 'fleetwood_50', 'ranch_house_1', 'countryside_home'].filter((id) => scenes[id]);
+    const uses = new Map(), placed = [];
+    const near = B.filter((b) => houseLike(b) && b.pts && !modelFor.has(b) && b.area > 70 && b.area < 300 && dist(b, homeB.cx, homeB.cz) < 220)
+      .sort((p, q) => dist(p, homeB.cx, homeB.cz) - dist(q, homeB.cx, homeB.cz));
+    for (const b of near) {
+      if (placed.length >= gen.length * 2) break;
+      const fs = frameSize(b, Math.PI / 2 - b.face);
+      let best = null, bestScore = Infinity;
+      for (const id of gen) {
+        if ((uses.get(id) || 0) >= 2) continue;
+        if (placed.some((p) => p.id === id && dist(p.b, b.cx, b.cz) < 70)) continue;
+        const m = bakeOf(id);
+        if (!m) continue;
+        const score = Math.abs(Math.log((m.w / m.d) / (fs.w / fs.d))) + (MODELS[id].fit ? 0 : 0.6 * Math.abs(Math.log((m.w * m.d) / (fs.w * fs.d))));
+        if (score < bestScore) { bestScore = score; best = id; }
+      }
+      if (!best || bestScore > 1.2) continue;
+      modelFor.set(b, best);
+      uses.set(best, (uses.get(best) || 0) + 1);
+      placed.push({ id: best, b });
+    }
+  }
+  // gas stations: the model stands on the station's spot, its pumps toward the road,
+  // and the station's own footprints under it aren't built
+  const underModel = new Set();
+  {
+    const GAS = { gas_main: 'gas_station_d', gas_village_a: 'old_gas_station', gas_village_b: 'gas_station_e' };
+    for (const [key, id] of Object.entries(GAS)) {
+      const p = map.named?.[key], m = bakeOf(id);
+      if (!p || !m || Math.hypot(p.x, p.z) > R.block) continue;
+      const n = map.nearestRoad(p.x, p.z, { kinds: ['main', 'street', 'highway'] }, near);
+      if (!n.road) continue;
+      const rot = Math.atan2(n.x - p.x, n.z - p.z);
+      const [l0, l1, k0, k1] = m.lot;
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      for (const b of B) {
+        if (houseLike(b) || Math.hypot(b.cx - p.x, b.cz - p.z) > 60) continue;
+        const dx = b.cx - p.x, dz = b.cz - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        if (lx > l0 && lx < l1 && lz > k0 && lz < k1) underModel.add(b);
+      }
+      let y = world.heightAt(p.x, p.z);
+      for (const [ox, oz] of [[l0, k0], [l1, k0], [l0, k1], [l1, k1]]) y = Math.min(y, world.heightAt(p.x + ox * c + oz * sn, p.z - ox * sn + oz * c));
+      const info = placeModel(world, m, MODELS[id], { x: p.x, y, z: p.z, rot, w: m.w, d: m.d }, new RNG(Math.round(p.x * 3 + p.z * 7)), { ...ctx, group: groupOf(p.x, p.z) });
+      world.landmarks[key] = info;
+    }
+  }
+
+  // ---- buildings -----------------------------------------------------------------------
   const built = new Map();
   let full = 0, simple = 0;
   for (const b of B) {
     const d0 = Math.hypot(b.cx, b.cz);
     if (d0 > R.block && !story.has(b)) continue;
-    if (b.area < 12) continue;
+    if (b.area < 12 || underModel.has(b)) continue;
     const rot = Math.PI / 2 - b.face;                    // the front (local +z) points at the street
     const y = Math.min(world.heightAt(b.cx, b.cz), world.heightAt(b.cx + 3, b.cz), world.heightAt(b.cx - 3, b.cz), world.heightAt(b.cx, b.cz + 3), world.heightAt(b.cx, b.cz - 3));
     const brng = new RNG(Math.round(b.cx * 7 + b.cz * 13));
@@ -265,17 +356,23 @@ export function buildFruitport(world, ctx) {
     // real outline is an L or a T goes up on that outline instead (story houses always
     // get the full house).
     const boxy = !b.pts || b.area / Math.max(1, b.w * b.d) > 0.78;
-    if (houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b)) && (boxy || story.has(b) || b.pts)) {
+    if ((houseLike(b) && b.area > 60 && (d0 < R.house || story.has(b)) && (boxy || story.has(b) || b.pts)) || modelFor.has(b)) {
       const w = Math.min(16, Math.max(7, b.w)), dd = Math.min(13, Math.max(6.5, b.d));
       // storeys: from the lidar's eave height where there is one (2016 survey)
       const stories = b.eave > 0 ? (b.eave > 4.7 ? 2 : 1) : b.h > 6.8 ? 2 : b.h > 0 ? 1 : undefined;
       // on its real outline, wings, roof and driveway (builders/house2.js); the old box
       // house only where there's no outline
       const hctx = { ...ctx, group: groupOf(b.cx, b.cz) };
-      const info = b.pts
+      const mid = modelFor.get(b), mb = mid && bakeOf(mid);
+      let ym = y;
+      if (mb && b.pts) for (const [px, pz] of b.pts) ym = Math.min(ym, world.heightAt(px, pz));
+      const info = mb
+        ? placeModel(world, mb, MODELS[mid], { x: b.cx, y: ym, z: b.cz, rot, ...frameSize(b, rot) }, brng, hctx)
+        : b.pts
         ? buildHouse2(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, pts: b.pts, eave: b.eave, ridge: b.ridge, roof: b.roof, roofc: b.roofc, dx: b.dx, dz: b.dz, stories }, hctx)
         : buildHouse(world.cell(b.cx, b.cz), brng, { x: b.cx, y, z: b.cz, rot, w, d: dd - 2.1, stories }, hctx);
       info.map = b;
+      if (mb) info.modelId = mid;
       world.houses.push(info);
       built.set(b, info);
       world.addPlatform(info.porchBox.cx, info.porchBox.cz, info.porchBox.sx, info.porchBox.sz, info.porchBox.top, rot);

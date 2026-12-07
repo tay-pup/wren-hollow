@@ -106,14 +106,27 @@ uniform float uForestDist;
 uniform float uDebugView;            // dev: 1 = lighting only (flat grey albedo)
 uniform float uSnow;                 // snow cover 0..1 (atmosphere 'snow')
 
+// Shovelled pavement (driveways, lots, sidewalks, steps): people clear these, so the
+// concrete or asphalt shows. Only a light dusting of today's snow and a few packed
+// patches the shovel missed are left.
+float shovelled(vec3 P) {
+  float n = fbm3(P.xz * 0.35) + 0.15 * vnoise(P.xz * 2.1);
+  float left = smoothstep(0.66, 0.82, n);
+  float dust = 0.07 + 0.07 * vnoise(P.xz * 4.0);
+  return clamp(dust + left * 0.65, 0.0, 1.0) * uSnow;
+}
+
 // Snow settles on upward faces. How readily depends on the surface:
-// yards and roofs fully, sidewalks mostly, plowed asphalt only in patches, walls never.
+// yards and roofs fully, sidewalks shovelled, plowed asphalt only in patches, walls never.
 float snowCover(float id, vec3 P, vec3 N) {
   if (uSnow <= 0.0) return 0.0;
+  if (id > 2.5 && id < 3.5) return shovelled(P) * smoothstep(0.4, 0.82, N.y);
   float base = id < 0.5 ? 0.6 : id < 1.5 ? 1.0 : id < 2.5 ? 0.3 : id < 3.5 ? 0.62 : id < 4.5 ? 0.0
              : id < 5.5 ? 1.0 : id < 6.5 ? 0.6 : id < 7.5 ? 1.0 : id < 8.5 ? 0.8 : id < 9.5 ? 0.9
              : id < 10.5 ? 0.75 : id < 11.5 ? 0.8 : 0.0;
-  float c = base * smoothstep(0.4, 0.82, N.y);
+  // needles catch and hold snow on steep faces too, so a pine's narrow top tiers
+  // whiten like its wide flat lower ones (they'd otherwise stay bare)
+  float c = base * (abs(id - 10.0) < 0.5 ? smoothstep(0.1, 0.38, N.y) : smoothstep(0.4, 0.82, N.y));
   if (c <= 0.0) return 0.0;
   float n = fbm3(P.xz * 0.42) * 0.75 + vnoise(P.xz * 3.3) * 0.25;
   return smoothstep(1.05 - c, 1.2 - c, n + 0.35 * c) * uSnow;
@@ -185,13 +198,16 @@ vec3 snowGlints(vec3 P, vec3 N, vec3 V, float dist) {
 // Streets after the plough (surface ids 1.6..2.4 carry the position across the
 // road, world/regions/fruitport.js band()): packed, dirty snow, two dark wet
 // tyre tracks per lane where the asphalt shows through, and a ploughed berm of
-// clean snow along each edge. Driveways and lots (id exactly 2) are evenly packed.
+// clean snow along each edge. Driveways and lots (id exactly 2) are shovelled.
+// Where roads cross (j, 0..1) the plough has gone both ways: no berm, no lanes, just
+// evenly packed snow, so both roads' surfaces match there.
 // Returns the snow cover; wet is how wet and bare the surface is.
-float roadSnow(float id, vec3 P, out float wet, out float berm) {
+float roadSnow(float id, vec3 P, float j, out float wet, out float berm) {
   wet = 0.0; berm = 0.0;
   float grain = fbm3(P.xz * 0.6);
   float cover = (0.72 + 0.25 * grain) * uSnow;
-  if (abs(id - 2.0) > 0.002) {
+  if (abs(id - 2.0) <= 0.002) return shovelled(P);
+  {
     float t = clamp((id - 1.6) / 0.8, 0.0, 1.0);
     t += (vnoise(P.xz * 0.11) - 0.5) * 0.035;        // tracks wander a little
     float tr = 0.0, tw = 0.026 + 0.016 * vnoise(P.xz * 0.27 + 9.0);
@@ -199,8 +215,8 @@ float roadSnow(float id, vec3 P, out float wet, out float berm) {
     tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.36)));
     tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.64)));
     tr = max(tr, smoothstep(tw, tw * 0.35, abs(t - 0.86)));
-    tr *= 0.6 + 0.4 * vnoise(P.xz * 1.7);
-    berm = smoothstep(0.07, 0.0, min(t, 1.0 - t)) * uSnow;
+    tr *= (0.6 + 0.4 * vnoise(P.xz * 1.7)) * (1.0 - j);
+    berm = smoothstep(0.07, 0.0, min(t, 1.0 - t)) * uSnow * (1.0 - j);
     cover = mix(cover, 0.42 * uSnow, tr);
     cover = max(cover, berm);
     wet = tr * uSnow;
@@ -282,14 +298,14 @@ void main() {
   float snow = snowCover(vSurf.y, vWorldPos, N);
   float wet = 0.0, berm = 0.0;
   bool road = vSurf.y > 1.55 && vSurf.y < 2.45 && N.y > 0.5 && uSnow > 0.0;
-  if (road) snow = roadSnow(vSurf.y, vWorldPos, wet, berm);
+  if (road) snow = roadSnow(vSurf.y, vWorldPos, max(-vSurf.x, 0.0), wet, berm);
 #ifdef PAVE
-  // driveways and lots: shovelled or ploughed, so thin packed snow over concrete
+  // driveways and lots: shovelled, so mostly bare concrete
   float pv = paveAt(vWorldPos);
   if (pv > 0.0) {
     albedo = mix(albedo, vec3(0.30, 0.30, 0.29) * surfaceDetail(3.0, vWorldPos, N, dist), pv);
     float dummyW, dummyB;
-    snow = mix(snow, roadSnow(2.0, vWorldPos, dummyW, dummyB), pv);
+    snow = mix(snow, roadSnow(2.0, vWorldPos, 0.0, dummyW, dummyB), pv);
     road = road || pv > 0.5;
   }
 #endif

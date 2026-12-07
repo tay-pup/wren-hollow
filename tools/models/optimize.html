@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Model optimiser</title>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+<style>body{font:13px monospace;background:#111;color:#ccc;padding:16px}</style></head>
+<body><pre id="log">working...</pre>
+<script type="module">
+// tools/models/optimize.mjs has the why. Keeps colour + colour texture + transparency.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+const API = 'http://localhost:5181';
+const log = (s) => { const el = document.getElementById('log'); el.textContent += '\n' + s; };
+const only = new URLSearchParams(location.search).get('only');
+
+function hasAlpha(img) {
+  const c = document.createElement('canvas'), n = 64;
+  c.width = n; c.height = n;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 245) return true;
+  return false;
+}
+
+async function slim(id, which, max) {
+  const gltf = await new GLTFLoader().loadAsync(`/assets/models/${id}/model.glb`);
+  const cache = new Map();
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const conv = (m) => {
+      if (cache.has(m)) return cache.get(m);
+      const map = m.map || null;
+      const cut = map && map.image && (m.transparent || m.alphaTest > 0) && hasAlpha(map.image);
+      if (map) map.userData.mimeType = cut ? 'image/png' : 'image/jpeg';
+      const n = new THREE.MeshStandardMaterial({
+        name: m.name, color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1), map,
+        transparent: !!m.transparent, opacity: m.opacity ?? 1, alphaTest: cut ? 0.5 : 0,
+        side: m.side, vertexColors: !!m.vertexColors,
+      });
+      cache.set(m, n);
+      return n;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
+  const glb = await new GLTFExporter().parseAsync(gltf.scene, { binary: true, maxTextureSize: max });
+  const r = await fetch(`${API}/save?id=${id}&which=${which}`, { method: 'POST', body: glb });
+  return `${id} ${which}: ${(glb.byteLength / 1e6).toFixed(1)} MB (${r.status})`;
+}
+
+const ids = only ? [only] : await (await fetch(API + '/list')).json();
+for (const id of ids) {
+  try {
+    log(await slim(id, 'hi', 1024));
+    log(await slim(id, 'lo', 512));
+  } catch (e) { log(`${id}: ${e.message}`); }
+}
+log('DONE');
+window.__done = true;
+</script></body></html>

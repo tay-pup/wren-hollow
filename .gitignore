@@ -31,3 +31,8 @@ private/
 
 # Raw map downloads (OpenStreetMap extract, USGS elevation): rebuilt by tools/map, not committed
 tools/map/source/
+
+# Downloaded 3D models (Sketchfab, CC-BY; ledger in docs/art/REFERENCES.md §4). Git LFS
+# is full, so they stay on the machine that downloaded them; without them the game
+# builds those houses from the map data (world/Models.js).
+assets/models/

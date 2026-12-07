@@ -117,7 +117,25 @@ small props, where a good model fits.
   `vendor/three/`, no build step). Keep each prop small (Chromebook tier), and
   bake textures down to 1K or 512 where possible.
 - **Ledger:** every model goes in the table below *before* it is committed.
+- `assets/models/` is local only for now (Git LFS is full); `world/Models.js` lists
+  the same models and the game falls back to data-built houses without them. Credits
+  for these must also appear in the game's credits screen.
 
 | File | Source (URL) | Author | License | Changes made | Added |
 |---|---|---|---|---|---|
-| *(none yet)* | | | | | |
+| `assets/models/american_house/` | https://sketchfab.com/3d-models/798ffaeadacf4e08a2665785422fb45d | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/mayflower_371/` | https://sketchfab.com/3d-models/9784bb9cec634ccb911b889ef5cb1c57 | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/mayflower_39/` | https://sketchfab.com/3d-models/1ff9aaa72bc24037ac3e3e08c9a35e33 | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/glenwood_45/` | https://sketchfab.com/3d-models/686f14daaeef42fe82420890813002fd | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/glenwood_45r3/` | https://sketchfab.com/3d-models/11938985da024a64b3d927c8ef9b8abe | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/fleetwood_50/` | https://sketchfab.com/3d-models/bd4f4d5b7fca476cb7d260a605192bc2 | AleixoAlonso | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/ranch_style/` | https://sketchfab.com/3d-models/020c8c23a4f845c1852a89b089d0bcaa | rcfranklin | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/ranch_house_1/` | https://sketchfab.com/3d-models/b571a6ca64744add8ae09111e33ebfa2 | DLM (DLM96) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/countryside_home/` | https://sketchfab.com/3d-models/6b456f3c136a462ba1b4147dde93df2a | deerdesign.vn | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/suburban_v2/` | https://sketchfab.com/3d-models/92b305cf37ad4b0daec1630028e4499c | Bogdan Strielecki (strielecki) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/old_wooden_enterable/` | https://sketchfab.com/3d-models/7f496b3002d24341a618408cb8221e8c | YadroGames (yadrogames) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/abandoned_house/` | https://sketchfab.com/3d-models/a0c01ce35a474545b805c0739806aace | Sengchor | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/old_wooden_house/` | https://sketchfab.com/3d-models/46a06fe6dbbe4be6999c5c51dde9ec4b | Major_Nasya | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint | 2026-12-06 |
+| `assets/models/old_gas_station/` | https://sketchfab.com/3d-models/ad5f6816d35a4944a034b80443a62cfa | Wardster (WardsterSAW) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; sign lettering removed | 2026-12-06 |
+| `assets/models/gas_station_e/` | https://sketchfab.com/3d-models/eeb913b90b4344ddbd7852f82a7ef160 | Elbolillo (Elbolilloduro) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; cropped to the station; parody store logo, pylon sign, backdrops, road and trees removed | 2026-12-06 |
+| `assets/models/gas_station_d/` | https://sketchfab.com/3d-models/e8110747d251423f97c2f6c2f32e8ca4 | drcrazzie | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; canopy lettering removed | 2026-12-06 |

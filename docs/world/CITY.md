@@ -240,6 +240,19 @@ the story houses and landmarks come later (Sketchfab needs an account: ask the o
   Fruitport Middle) need full detail: recognisable entrances and facades, fields, soccer
   goals, sheds. For now they're flat-roofed outlines.
 
+## Downloaded models, shovelled pavement, junctions (done 2026-12-06)
+- **Models** (`world/Models.js`, `MODELS`): each is baked to one mesh per material,
+  centred on its building, turned to face the nearest street, scaled to the real
+  footprint (0.8–1.25, or fitted; at most 11 m tall). Glass becomes SURF.glass, and a few
+  whole windows light up at night. Options per model: `yaw`, `fit`, `crop`, `ground`,
+  `dark`, `drop` and `scrub` (remove brand text). Files stay local
+  (`assets/models/`, gitignored); credits are in REFERENCES.md §4.
+- **Pavement is shovelled** (`WorldMaterial.js` `shovelled()`): driveways and lots
+  (aerial pave map, id 2), concrete (sidewalks, steps) and the models' low up-facing
+  faces show bare pavement with a dusting and leftover patches.
+- **Junctions:** `band()` writes how far each road corner is into a crossing road
+  (0..1) as a negative surf.x; `roadSnow` fades berms and tracks by it.
+
 ## Game coordinates
 Origin **(0, 0) is 211 5th Ave** (43.12875 N, 86.15942 W). +x is east, +z is
 south, 1 unit = 1 m. Near the origin: 1° latitude ≈ 111,070 m, 1° longitude

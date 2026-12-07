@@ -1,13 +1,43 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, latest (house models: wings, lidar roof shapes, garages; distant lights).*
+*Last updated 2026-12-06, latest (downloaded house and gas station models; shovelled driveways; road junctions; pine snow).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Latest (2026-12-06, latest): house models from the data, and distant lights
+## Latest (2026-12-06, newest): downloaded models, shovelled driveways, junctions
+The owner picked 16 Sketchfab models (all CC-BY, logged in REFERENCES.md §4) and
+downloaded them through their own Chrome. **They live only in `assets/models/` on the
+home PC** (Git LFS is full; the folder is gitignored). On any other machine the game
+builds those houses from the map data as before.
+- `world/Models.js` loads, bakes and places them: home (suburban_v2), Walt's
+  (ranch_style), Ruth's (old_wooden_enterable), two abandoned houses by Ruth, 13
+  neighbours within 220 m of home, and the three gas stations. Brand lettering, a
+  parody chain logo and sign are removed (`drop`, `scrub`); no real business names.
+- `tools/models/optimize.mjs` + `.html` make the 1024 px (hi) and 512 px (lo) copies.
+- Chromebook loads only the three story houses (the models are 12k–100k triangles).
+- Owner: driveways and sidewalks were snowed over. Pavement (driveways, lots,
+  sidewalks, the models' own walks) is now shovelled: bare with a dusting and a few
+  packed patches.
+- Owner: roads joined oddly. Where roads cross, the plough berms and tyre tracks now
+  fade out and both surfaces match (no berm across the other road, no flicker), and the
+  centre line stops at the crossing.
+- Owner: pines had snow only on their lower halves (snow needed a nearly flat face;
+  the top tiers are steep). Foliage now holds snow on steeper faces.
+- Owner recorded ~1.5 min of reference footage for the creature; ask where it is when
+  creature work starts.
+
+**Next:**
+- **Full interiors** for the houses you can enter (owner asked): home first (E1's
+  yellow 1970s kitchen, Grandpa's room, basement), then Walt's and Ruth's. Heavily
+  decorated with CC0/CC-BY furniture, real see-through windows with reflections,
+  room-and-portal culling (ROADMAP P3).
+- The three schools in full detail (owner, see below).
+- Check the Chromebook tier in a real run (only checked that the lo files load).
+
+## Earlier (2026-12-06, latest): house models from the data, and distant lights
 The owner chose "House models", approach "both" (data-driven builder for every house,
 plus downloaded models for story houses and landmarks later).
 - Done: every house now stands on its real outline, split into wings. It gets its real
