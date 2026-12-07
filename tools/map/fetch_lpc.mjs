@@ -17,7 +17,8 @@ const OUT = path.join(HERE, 'source', 'lpc');
 fs.mkdirSync(OUT, { recursive: true });
 
 const PROJECT = 'MI_16CountiesFEMA2015';
-const BBOX = '-86.185,43.110,-86.134,43.147';     // the lidar core, x/z -2048..2048 from 211 5th Ave
+// the lidar core (x/z -2048..2048 from 211 5th Ave), or a smaller box: node fetch_lpc.mjs W,S,E,N
+const BBOX = process.argv[2] || '-86.185,43.110,-86.134,43.147';
 const api = `https://tnmaccess.nationalmap.gov/api/v1/products?datasets=${encodeURIComponent('Lidar Point Cloud (LPC)')}&bbox=${BBOX}&max=200&outputFormat=JSON`;
 
 const list = await (await fetch(api)).json();

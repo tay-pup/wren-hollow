@@ -1,13 +1,39 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, newest (rooms behind every window; scanned CC0 textures on map-built houses).*
+*Last updated 2026-12-06, newest (the school campus: Wren Hollow High, its lots, the stadium, the bus garage).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Newest (2026-12-06): rooms behind the windows, real textures on the houses
+## Newest (2026-12-06): the school campus, recognisable from every angle
+The owner wants the schools to be recognisable to a local from any angle: the
+lots, cars, sidewalks, entrance, back, bus depot, drop-off loop, the open back field
+with its fence, the ball fields between the middle and high school. It's a tall
+school. Full write-up: `docs/world/SCHOOLS.md`.
+- **High school**: `world/builders/school.js`. Brick wings on the OSM outline, the
+  commons with its blue clerestory band, the gym, the PAC and the stage house. The
+  entrance has a buff stone tower lettered WHHS with a pointed cap, a glass lobby, a
+  canopy, three flags and a sign.
+- **Campus**: `world/regions/campus.js`, `builders/campus_props.js`, and
+  `regions/campusTrace.js` (traced from public-domain NAIP aerials).
+  - The front lot has islands, young maples, a diagonal walk and stall lines; lot
+    lights stay on at night.
+  - A 400 m stadium track with lanes, the home stands and press box, light towers.
+  - A bus row along the stadium fence and a metal bus garage with six doors.
+  - Ball fields with backstops, dugouts and fences; tennis courts; the back-field fence.
+- **Fixes along the way**:
+  - `ShadowAtlas` now clears its depth target once at creation. Before, the whole
+    world went invisible (sampler mismatch) when no shadow lamp was near.
+  - `LightManager` grows its distance array.
+  - `MapData.paveCampus` paves the OSM lots, the traced front and the track.
+  - `fetch_lpc.mjs` takes an optional box.
+  - `campusClear()` keeps 2016 lidar trees off newer pavement.
+- **Next:** the middle school and Edgewood Elementary to the same standard (the owner
+  asked), then back to the interior plan below.
+
+## Earlier (2026-12-06): rooms behind the windows, real textures on the houses
 The owner OK'd fake rooms behind the windows of houses you can't enter, with full rooms
 only in the story houses.
 - **Rooms behind windows** (`render/shaders/rooms.js`, `windowRoom`): every glass

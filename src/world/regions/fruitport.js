@@ -11,6 +11,8 @@ import { MODELS, bakeModel, placeModel } from '../Models.js';
 import { toLocal } from '../wings.js';
 import { makeBareTree, makeShrub, makePine, makeSnag } from '../builders/trees.js';
 import { isForest, isDeveloped } from '../MapData.js';
+import { campusBuilding, buildSchoolBuilding, buildCampus } from './campus.js';
+import { campusClear } from './campusTrace.js';
 
 // Wren Hollow on Fruitport Township's real map (docs/world/CITY.md, 2026-12-06).
 // Everything here is placed from world.map (MapData): roads along their real
@@ -349,6 +351,10 @@ export function buildFruitport(world, ctx) {
     const d0 = Math.hypot(b.cx, b.cz);
     if (d0 > R.block && !story.has(b)) continue;
     if (b.area < 12 || underModel.has(b)) continue;
+    // the school campus: the high school has its own builder; old outlines are dropped
+    const campusKind = map.campus ? campusBuilding(b) : null;
+    if (campusKind === 'drop') continue;
+    if (campusKind === 'hs' || campusKind === 'garage') { buildSchoolBuilding(world, b, { ...ctx, group: groupOf(b.cx, b.cz) }, campusKind); simple++; continue; }
     const rot = Math.PI / 2 - b.face;                    // the front (local +z) points at the street
     const y = Math.min(world.heightAt(b.cx, b.cz), world.heightAt(b.cx + 3, b.cz), world.heightAt(b.cx - 3, b.cz), world.heightAt(b.cx, b.cz + 3), world.heightAt(b.cx, b.cz - 3));
     const brng = new RNG(Math.round(b.cx * 7 + b.cz * 13));
@@ -483,6 +489,7 @@ export function buildFruitport(world, ctx) {
 
   // ---- the woods, by kind ---------------------------------------------------------------
   const occupied = (x, z, r) => {
+    if (map.campus && campusClear(x, z)) return true;
     if (map.buildingAt(x, z, r)) return true;
     let hit = false;
     world.colliders.query(x - r, x + r, z - r, z + r, (s) => {
@@ -649,6 +656,9 @@ export function buildFruitport(world, ctx) {
 
   // The village keeps the town look (the zone the story's atmosphere switches use).
   world.zones.add({ id: 'alder_town', minX: -1500, maxX: 1300, minZ: -1400, maxZ: 1200, atmosphere: 'alder_fog', priority: 1 });
+
+  // The school campus: fields, fences, lots, lot lights, buses (regions/campus.js)
+  buildCampus(world, { ...ctx, group: groupOf(-400, -150) }, map.campus);
 
   world.mapStats = { houses: full, buildings: simple, lamps, trees, realTrees, tier };
   console.info('[fruitport] built', world.mapStats);

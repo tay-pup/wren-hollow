@@ -117,6 +117,7 @@ export class LightManager {
     // Nearest lit lamps -> uniforms.
     const cam = camera.position;
     const n = this.lamps.length;
+    if (this.dist.length < n) this.dist = new Float32Array(n + 64);   // grows only when lamps are added (load time)
     const order = this.order;
     order.length = 0;
     for (let i = 0; i < n; i++) {

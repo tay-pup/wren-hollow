@@ -1,3 +1,4 @@
+import { FRONT_PAVE, FRONT_ISLANDS, STADIUM, stadiumDist } from './regions/campusTrace.js';
 import { fbm2, noise2, smoothstep } from '../core/rng.js';
 
 // The real map (docs/world/CITY.md): Fruitport Township's terrain, land cover,
@@ -13,7 +14,59 @@ export const COVER = {
 export const isForest = (c) => c === 41 || c === 42 || c === 43 || c === 90;
 export const isDeveloped = (c) => c >= 21 && c <= 24;
 
-const BUCKET = 50;   // spatial hash for roads and buildings, metres
+const BUCKET = 50;
+
+// The school lots and drives are paved, plowed asphalt. The aerial-photo pave map
+// misses some of them (the front lot of the high school sits where the old school's
+// outline was, and the import blanked the ground under buildings), so every lot from
+// the map is filled in, and every drive on the campus is stamped along its line.
+function paveCampus(m) {
+  const P = m.pave, d = P.data, c = P.cell;
+  const set = (x, z) => {
+    const i = Math.floor((x - P.x0) / c), j = Math.floor((z - P.z0) / c);
+    if (i >= 0 && j >= 0 && i < P.nx && j < P.nz) d[j * P.nx + i] = 255;
+  };
+  const fillPoly = (pts, fn) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let z = z0; z <= z1; z += c) for (let x = x0; x <= x1; x += c) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, zi] = pts[i], [xj, zj] = pts[j];
+        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+      }
+      if (inside) fn(x, z);
+    }
+  };
+  for (const { pts } of m.campus.parking) fillPoly(pts, set);
+  // the front of the high school: plaza, drop-off loop and the east lot, traced from
+  // the NAIP aerial (public domain); planted islands stay unpaved, so they hold snow
+  fillPoly(FRONT_PAVE, set);
+  for (const [x, z, a, b] of FRONT_ISLANDS) for (let u = -a; u <= a; u += c * 0.5) for (let v = -b; v <= b; v += c * 0.5)
+    if ((u * u) / (a * a) + (v * v) / (b * b) <= 1) { const i = Math.floor((x + u - P.x0) / c), j = Math.floor((z + v - P.z0) / c); if (i >= 0 && j >= 0 && i < P.nx && j < P.nz) d[j * P.nx + i] = 0; }
+  // the stadium: an asphalt track ring around a snowed-over infield
+  {
+    const R = STADIUM.r0 + STADIUM.lanes * STADIUM.lane + 0.6, ext = STADIUM.half + R;
+    for (let z = STADIUM.cz - ext; z <= STADIUM.cz + ext; z += c * 0.5) for (let x = STADIUM.cx - ext; x <= STADIUM.cx + ext; x += c * 0.5) {
+      const r = stadiumDist(x, z), i = Math.floor((x - P.x0) / c), j = Math.floor((z - P.z0) / c);
+      if (i < 0 || j < 0 || i >= P.nx || j >= P.nz) continue;
+      if (r < STADIUM.r0 - 0.3) d[j * P.nx + i] = 0;
+      else if (r <= R) d[j * P.nx + i] = 255;
+    }
+  }
+  const box = { x0: -1100, x1: -40, z0: -520, z1: 70 };
+  for (const r of m.roads) {
+    if (r.kind !== 'drive') continue;
+    if (!r.pts.some(([x, z]) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1)) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
+      for (let t = 0; t <= L; t += c * 0.5) {
+        const x = ax + ((bx - ax) * t) / L, z = az + ((bz - az) * t) / L;
+        for (let u = -3.2; u <= 3.2; u += c * 0.5) for (let v = -3.2; v <= 3.2; v += c * 0.5) if (u * u + v * v <= 10.2) set(x + u, z + v);
+      }
+    }
+  }
+}   // spatial hash for roads and buildings, metres
 const DETAIL_BLEND = 150; // metres over which the lidar core fades into the 10 m grid
 
 // The lidar core file: gzipped Int16 residuals from a plane predictor (import.mjs).
@@ -62,6 +115,9 @@ export class MapData {
     if (pave) m.pave = { ...json.pave, data: new Uint8Array(pave) };
     // The play area (play_area.json): where the player can go. Optional.
     m.playArea = await fetch(base + 'play_area.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // The school campus: pitches, lots, aisles, fences, bleachers (tools/map/campus.mjs). Optional.
+    m.campus = await fetch(base + 'campus.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (m.campus && m.pave) paveCampus(m);
     return m;
   }
 

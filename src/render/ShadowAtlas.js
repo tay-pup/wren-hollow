@@ -124,6 +124,13 @@ export class ShadowAtlas {
       format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: true, depthTexture: depth,
       generateMipmaps: false,
     });
+    // Clear it once now: until something renders into it, its depth texture isn't
+    // set up on the GPU, and a sampler2DShadow bound to it fails every draw (a
+    // scene with no shadow lamp near the camera never renders a tile).
+    const prev = this.r.gl.getRenderTarget();
+    this.r.gl.setRenderTarget(this.rt);
+    this.r.gl.clear(false, true, false);
+    this.r.gl.setRenderTarget(prev);
     this.rt.scissorTest = true;
     this.u.uShadowMap.value = depth;
     this.u.uShadowTexel.value.set(1 / W, 1 / H);

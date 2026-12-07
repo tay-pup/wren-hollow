@@ -14,7 +14,8 @@ where they really are, at their real size.
 ## Rules for this build
 - **Geometry comes from open data only:** OpenStreetMap (roads, building
   outlines, land use, water, forest) and USGS 3DEP (terrain). Credit in the game
-  and docs: "© OpenStreetMap contributors" (ODbL) and "USGS 3DEP".
+  and docs: "© OpenStreetMap contributors" (ODbL) and "USGS 3DEP". The school
+  campus also uses USDA NAIP aerials (public domain) for hand tracing; see SCHOOLS.md.
 - **Google Maps, satellite and Street View are visual reference only:** what a
   house looks like, its siding, porch, roof colour, how a store front reads,
   interiors. Never trace their geometry or copy their images into the game.

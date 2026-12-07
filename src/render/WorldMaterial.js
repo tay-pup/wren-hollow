@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { NOISE, LIGHT_PARS, SURFACES } from './shaders/common.js';
 import { ROOMS } from './shaders/rooms.js';
 import { SURFACE_TEX } from './shaders/surfaceTex.js';
+import { FENCE } from './shaders/fence.js';
 import { surfaceTexUniform, surfaceTexMix } from './SurfaceTextures.js';
 
 // One shader for everything opaque: static world, instanced trees, skinned
@@ -96,6 +97,7 @@ ${NOISE}
 ${LIGHT_PARS}
 ${SURFACES}
 ${ROOMS}
+${FENCE}
 #if SNOW_DETAIL >= 1 && !defined(TERRAIN) && !defined(MAPPED)
 #define SURF_TEX
 ${SURFACE_TEX}
@@ -296,6 +298,9 @@ void main() {
 #endif
   float dist = distance(cameraPosition, vWorldPos);
   vec3 V = (cameraPosition - vWorldPos) / max(dist, 1e-3);
+#ifndef TERRAIN
+  if (vSurf.y > 12.5 && vSurf.y < 13.5) chainLink(vWorldPos, N);
+#endif
 #ifdef MAPPED
   vec4 tex = texture2D(uMap, vUv);
   if (tex.a < 0.5) discard;
@@ -347,7 +352,7 @@ void main() {
   vec3 col = albedo * directLight(vWorldPos, N);
 #else
   vec3 col = albedo * directLight(vWorldPos, N);
-  if (vSurf.y > 11.5) {
+  if (vSurf.y > 11.5 && vSurf.y < 12.5) {
     // glass: the room behind it (shaders/rooms.js; lit by its lamp when surf.x > 0),
     // then a Fresnel reflection of the sky and the yard, and the moon's glint
     float lit = max(vSurf.x, 0.0) * uEmissiveBoost * (1.0 - blackout(vWorldPos));
