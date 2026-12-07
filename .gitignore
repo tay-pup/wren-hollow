@@ -36,3 +36,7 @@ tools/map/source/
 # is full, so they stay on the machine that downloaded them; without them the game
 # builds those houses from the map data (world/Models.js).
 assets/models/
+
+# The loading scene export (tools/loadscene/export.js): kept local while it still holds
+# the downloaded house models; commit it once the houses are our own (HANDOFF).
+assets/loadscene/

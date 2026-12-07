@@ -39,9 +39,10 @@ const longTasks = (globalThis.wrenLongTasks = []);
 try { new PerformanceObserver((l) => { for (const e of l.getEntries()) longTasks.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask' }); } catch { /* not supported */ }
 
 // ?coldshaders (testing): make every shader new to the GPU's program cache, so a
-// reload compiles like a first launch.
+// reload compiles like a first launch. The loading scene's worker gets the same nonce
+// (globalThis.wrenColdNonce), so its programs can serve the game's, as on a real first launch.
 if (new URLSearchParams(location.search).has('coldshaders')) {
-  const src = WebGL2RenderingContext.prototype.shaderSource, nonce = Math.random();
+  const src = WebGL2RenderingContext.prototype.shaderSource, nonce = (globalThis.wrenColdNonce = Math.random());
   WebGL2RenderingContext.prototype.shaderSource = function (sh, text) { return src.call(this, sh, text + '\n// ' + nonce); };
 }
 const mark = (name) => (globalThis.wrenBootMarks ||= []).push([name, Math.round(performance.now())]);
@@ -68,6 +69,10 @@ async function boot() {
   // of the title (a hitch there would look like a freeze).
   mark('content done');
   await progress.stage('shaders');
+  // The loading scene compiled the same world shaders first: wait for it, so the
+  // game's own compile comes from the browser's program cache instead of compiling
+  // everything twice at once (a first launch on a cold cache).
+  await loading.sceneCompiled;
   try { await game.renderer.warmup((f) => progress.tick(f)); } catch (e) { console.warn('[boot] shader warm-up skipped', e); }
   mark('compiled');
   title.show();
@@ -78,7 +83,9 @@ async function boot() {
   mark('first frames');
   await progress.finish();
   await new Promise((r) => setTimeout(r, 400));
-  loading.hide();
+  // ?holdload (testing): keep the loading screen up to look at its scene
+  if (!new URLSearchParams(location.search).has('holdload')) loading.hide();
+  else window.wrenLoading = loading;
   mark('hidden');
   window.wren = game; // handy in the devtools console
 }

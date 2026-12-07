@@ -1,8 +1,8 @@
 // Zero-dependency static server for local development:  node serve.mjs [port]
 // The game is plain ES modules + an import map, so no build step is needed.
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -15,7 +15,25 @@ const TYPES = {
   '.woff2': 'font/woff2', '.glb': 'model/gltf-binary',
 };
 
+// Dev tools save their output here (tools/loadscene/export.js): PUT /__save/<path>,
+// only from this machine and only under the folders listed.
+const SAVE_DIRS = ['assets/loadscene/'];
+
+async function save(req, res) {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname).slice('/__save/'.length);
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  const file = normalize(join(ROOT, path));
+  const ok = local && SAVE_DIRS.some((d) => file.startsWith(join(ROOT, d))) && !path.includes('..');
+  if (!ok) { res.writeHead(403).end(); return; }
+  const parts = [];
+  for await (const c of req) parts.push(c);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, Buffer.concat(parts));
+  res.writeHead(200, { 'Content-Type': 'text/plain' }).end('saved');
+}
+
 createServer(async (req, res) => {
+  if (req.method === 'PUT' && req.url.startsWith('/__save/')) { save(req, res).catch(() => res.writeHead(500).end()); return; }
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path.endsWith('/')) path += 'index.html';

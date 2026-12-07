@@ -30,7 +30,11 @@ function flat() {
 export const surfaceTexUniform = { value: flat() };
 export const surfaceTexMix = { value: 0 };
 
+// (also runs in the loading screen's worker: no Image or document there)
 function load(url) {
+  if (typeof Image === 'undefined') {
+    return fetch(url).then((r) => { if (!r.ok) throw new Error('texture ' + url); return r.blob(); }).then((b) => createImageBitmap(b));
+  }
   return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => res(img);
@@ -43,7 +47,7 @@ let started = false;
 export async function loadSurfaceTextures(base = 'assets/textures/surfaces/') {
   if (started) return;
   started = true;
-  const canvas = document.createElement('canvas');
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(SIZE, SIZE);
   canvas.width = canvas.height = SIZE;
   const cx = canvas.getContext('2d', { willReadFrequently: true });
   const layer = SIZE * SIZE * 4;

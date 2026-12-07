@@ -1,13 +1,51 @@
 # Handoff: where the work stopped
 
-*Last updated 2026-12-06, newest (the whole campus checked against NAIP from above; the purple fence fix).*
+*Last updated 2026-12-06, newest (the loading screen draws the real town; no more freeze at 96%; houses to be our own).*
 
 ## The owner works from three places
 School laptop, home PC and phone, through Claude Code on the web (claude.ai/code)
 and this GitHub repo. **Every session starts by reading this file and ends by
 updating it and pushing.** Local sessions: `git pull` first.
 
-## Newest (2026-12-06): the campus, piece by piece against the aerials
+## Newest (2026-12-06): the loading screen is the real town; loading freezes fixed
+- **The owner rejected the SVG loading scenes** ("real 3D, real stuff from the game")
+  and said loading still paused, worst at 96%.
+- **The freezes:** the shader warm-up compiled for the screen's sRGB output, but the
+  scene draws into linear HDR targets, so the first frame recompiled every world
+  shader on the main thread: 14 s on a cold shader cache. `Renderer.warmup()`
+  compiles each pass against its real target, plus the post passes, FX, every
+  shadow-depth variant and the skinned and double-sided world variants (New Game
+  also stalled 8 s before). The bar moves through the GPU compile. Now nothing
+  blocks the main thread for more than ~0.3 s on a warm load.
+  - `?coldshaders` makes a reload compile like a first launch (main page and
+    loading worker share one nonce). `wrenBootMarks`, `wrenLoadGaps` and
+    `wrenLongTasks` in the console show where loading spends its time.
+  - `?holdload` keeps the loading screen up to look at it.
+- **The loading scene** (`ui/loadscene/`): a worker draws the real street around the
+  home with the game's own Renderer, materials, lamps, LampFX, FarLights and snow,
+  on an OffscreenCanvas. It keeps moving whatever the main thread does. Workers
+  have no import maps, so `worker.js` links the game modules itself (fetch,
+  rewrite the specifiers, blob URLs). Two shots: standing in 5th Ave looking down
+  the line of lamps, then the title's high shot over the block, joined through
+  black.
+  - The geometry is cut from the built game by `tools/loadscene/export.js` (run in
+    the console on the title screen; it saves `assets/loadscene/street.*` through a
+    localhost-only PUT in serve.mjs). **Re-run it whenever the town near the home
+    changes.**
+  - Timings (Chromebook settings on this PC): warm, the street shows at 0.7–1.5 s
+    and loading ends at ~4.4 s (High ~6.8 s). On a cold first launch the worker
+    compiles first and the game's compile then comes from the browser's program
+    cache (0.1 s), so a first launch got faster (18 s → 16 s). The scene then
+    stays at least 2.5 s before the title.
+  - **`assets/loadscene/` is not committed yet**: today the export holds the
+    downloaded house models (4 MB). Commit it once the houses are our own. Without
+    it the screen is plain dark with the bar (never stand-in art).
+- **Owner decision: houses are built by us, not downloaded.** Walking into
+  suburban_v2, the owner found it far too small. Every house (outside and inside)
+  is to come from our own builder at real size: less to load, and fully custom. The
+  hollowing experiment on suburban_v2 was dropped (not committed).
+
+## Earlier (2026-12-06): the campus, piece by piece against the aerials
 - The owner wants the whole campus to match reality "pretty much 1:1" and said to
   keep going without asking about each piece. Every piece was checked from straight
   above with the NAIP photo laid over it (`tools/map/source/aerial/setup.js`):
@@ -39,7 +77,7 @@ updating it and pushing.** Local sessions: `git pull` first.
   - The practice field behind the middle school has no light towers; only the
     stadium does.
 
-## Earlier (2026-12-06): a real loading screen
+## Earlier (2026-12-06): a real loading screen (replaced, see Newest)
 - The game used to sit on a still "place and date" line while the town built. Now
   `ui/LoadingScreen.js` shows five original night scenes of the town in snow (SVG
   drawn in code, no image files): 5th Ave, the high school, Spring Lake, Pontaluna
@@ -143,14 +181,16 @@ houses need amazing real 3D textures and decor inside and outside".
 - **Found:** the home model's own interior is crude (exterior siding inside, no
   finishes; the upstairs is an empty shell). The ground floor has rooms, a kitchen
   counter, a table and stairs.
-- **Next, in order:**
-  1. Hollow the home shell. Remove the model's interior triangles (by inset boxes),
-     keeping the outer walls, windows and roof. Inner faces get our own finishes.
-  2. An interior builder: rooms from a hand-made plan that fits the shell (the
-     ground/upper wall maps can be printed with the grid; see this session's
-     transcript). Wallpaper, panelling, linoleum, carpet, ceilings, trim, stairs and
-     doors. Indoor lighting: a mask so sky and moon don't light inside, ceiling and
-     table lamps with switches, and real see-through windows.
+- **Next, in order** (owner, 2026-12-06: our own houses, real size):
+  1. A house builder of our own (`world/builders/`): exterior and interior from a
+     plan, at real dimensions (2.4–2.7 m ceilings, 0.9 x 2.03 m doors, rooms 3 m
+     and up), siding/roof/trim with the surface scans, walk-in rooms with
+     wallpaper, panelling, linoleum, carpet, ceilings, trim, stairs and doors. It
+     replaces the downloaded house models, starting with the home (E1 needs: the
+     yellow kitchen with the wall phone, den, dining, hall closet, basement door,
+     upstairs rooms; see E1). Indoor lighting: a mask so sky and moon don't light
+     inside, lamps with switches, see-through windows.
+  2. Re-export the loading scene (`tools/loadscene/export.js`) and commit it.
   3. Decor: CC0 furniture (Poly Haven, Kenney furniture, Quaternius) plus our own
      1970s pieces. E1's yellow kitchen with the wall phone, Grandpa's room, Morgan's
      bedroom, the basement.

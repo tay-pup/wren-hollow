@@ -256,7 +256,7 @@ export class Renderer {
     this.dynLast = now;
     if (!this.game.settings.get('dynamicRes') || this.game.state === 'paused') return;
     // Background tabs and hitches (alt-tab, loading) say nothing about the GPU.
-    if (document.hidden || dt > 0.2 || dt <= 0) { this.dynAcc = 0; this.dynFrames = 0; return; }
+    if (globalThis.document?.hidden || dt > 0.2 || dt <= 0) { this.dynAcc = 0; this.dynFrames = 0; return; }
     this.dynAcc += dt;
     this.dynFrames++;
     this.dynCooldown -= dt;
