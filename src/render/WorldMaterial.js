@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { NOISE, LIGHT_PARS, SURFACES } from './shaders/common.js';
 import { ROOMS } from './shaders/rooms.js';
+import { SURFACE_TEX } from './shaders/surfaceTex.js';
+import { surfaceTexUniform, surfaceTexMix } from './SurfaceTextures.js';
 
 // One shader for everything opaque: static world, instanced trees, skinned
 // characters. Geometry carries a vec3 `color` (albedo) and vec2 `surf`
@@ -94,6 +96,10 @@ ${NOISE}
 ${LIGHT_PARS}
 ${SURFACES}
 ${ROOMS}
+#if SNOW_DETAIL >= 1 && !defined(TERRAIN) && !defined(MAPPED)
+#define SURF_TEX
+${SURFACE_TEX}
+#endif
 uniform vec3 uTint;
 uniform float uEmissiveBoost;
 #ifdef MAPPED
@@ -295,7 +301,11 @@ void main() {
   if (tex.a < 0.5) discard;
   vec3 albedo = vColor * uTint * tex.rgb;
 #else
-  vec3 albedo = vColor * uTint * surfaceDetail(vSurf.y, vWorldPos, N, dist);
+  vec3 detail = vec3(surfaceDetail(vSurf.y, vWorldPos, N, dist));
+#ifdef SURF_TEX
+  surfaceTex(vSurf.y, vWorldPos, N, dist, detail);
+#endif
+  vec3 albedo = vColor * uTint * detail;
 #endif
   float snow = snowCover(vSurf.y, vWorldPos, N);
   float wet = 0.0, berm = 0.0;
@@ -377,6 +387,8 @@ export function createWorldMaterial(lights, { tint = 0xffffff, side = THREE.Fron
       uEmissiveBoost: { value: emissiveBoost },
       uWind: { value: wind },
       uForestDist: forestDist ?? { value: 600 },
+      uSurfTex: surfaceTexUniform,
+      uSurfTexMix: surfaceTexMix,
       ...(map ? { uMap: { value: map } } : {}),
       ...(terrain && pave ? { uPave: { value: pave.texture }, uPaveRect: { value: pave.rect } } : {}),
     },

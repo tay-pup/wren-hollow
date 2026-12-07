@@ -139,3 +139,17 @@ small props, where a good model fits.
 | `assets/models/old_gas_station/` | https://sketchfab.com/3d-models/ad5f6816d35a4944a034b80443a62cfa | Wardster (WardsterSAW) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; sign lettering removed | 2026-12-06 |
 | `assets/models/gas_station_e/` | https://sketchfab.com/3d-models/eeb913b90b4344ddbd7852f82a7ef160 | Elbolillo (Elbolilloduro) | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; cropped to the station; parody store logo, pylon sign, backdrops, road and trees removed | 2026-12-06 |
 | `assets/models/gas_station_d/` | https://sketchfab.com/3d-models/e8110747d251423f97c2f6c2f32e8ca4 | drcrazzie | CC-BY 4.0 | Textures shrunk (1024/512, JPEG), baked into one mesh per material, scaled to the real footprint; canopy lettering removed | 2026-12-06 |
+
+## 5. Surface textures (CC0)
+
+Scanned material maps for the buildings made from the map data
+(`assets/textures/surfaces/`, loaded by `src/render/SurfaceTextures.js`). All from
+ambientCG, CC0 1.0 (public domain, no credit required; credited anyway). Downloaded at
+1K, resized to 512 px; colour and NormalGL maps only.
+
+| File | Source | Licence |
+|---|---|---|
+| siding_col.jpg, siding_nrm.jpg | ambientCG Wood Siding 008, https://ambientcg.com/view?id=WoodSiding008 | CC0 1.0 |
+| shingles_col.jpg, shingles_nrm.jpg | ambientCG Roofing Tiles 003, https://ambientcg.com/view?id=RoofingTiles003 | CC0 1.0 |
+| brick_col.jpg, brick_nrm.jpg | ambientCG Bricks 105, https://ambientcg.com/view?id=Bricks105 | CC0 1.0 |
+| planks_col.jpg, planks_nrm.jpg | ambientCG Planks 037 A, https://ambientcg.com/view?id=Planks037A | CC0 1.0 |

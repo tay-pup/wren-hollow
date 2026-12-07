@@ -13,6 +13,7 @@ import { buildForest } from './regions/forest.js';
 import { buildFruitport } from './regions/fruitport.js';
 import { MapData } from './MapData.js';
 import { loadModelScenes } from './Models.js';
+import { loadSurfaceTextures } from '../render/SurfaceTextures.js';
 
 const CELL = 96;        // merged static geometry
 const _near = new THREE.Vector3();
@@ -53,6 +54,7 @@ export class World {
       // Chromebook: only the story houses (the downloaded models run 12k-100k triangles
       // each); every other house there is built from the map data
       const tier = this.game.settings.tier;
+      loadSurfaceTextures();   // siding, shingle, brick and plank scans (fade in when ready)
       this.modelScenes = await loadModelScenes(tier, tier === 'chromebook' ? ['suburban_v2', 'ranch_style', 'old_wooden_enterable'] : undefined);
     } catch (e) {
       console.warn('[world] map failed to load, building the old valley', e);
